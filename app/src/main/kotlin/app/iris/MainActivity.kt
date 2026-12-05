@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +19,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import android.graphics.drawable.ColorDrawable
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
@@ -39,6 +47,10 @@ class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
     private var renderer: FilmRenderer? = null
     private fun send(e: Event) { state = reduce(state, e) }
+    private val chipColors @Composable get() = FilterChipDefaults.filterChipColors(
+        labelColor = Color.White, selectedLabelColor = Color.White, selectedContainerColor = Color(0xFF8A4B14),
+        disabledLabelColor = Color.White.copy(alpha = 0.4f)
+    )
     private fun loadLut() = parseCube(assets.open("luts/${state.stock}.cube").bufferedReader().readText())
 
     private val recorder by lazy { ClipRecorder(cacheDir, MediaStoreClipStore(contentResolver)) }
@@ -51,24 +63,34 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         state = State(assets.list("luts")!!.filter { it.endsWith(".cube") }.map { it.removeSuffix(".cube") }.sorted())
         permission.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
+        enableEdgeToEdge(SystemBarStyle.dark(Color.Black.toArgb()), SystemBarStyle.dark(Color.Black.toArgb()))
+        window.setBackgroundDrawable(ColorDrawable(Color.Black.toArgb()))
         setContent {
-            Box(Modifier.fillMaxSize(), Alignment.Center) {
-                when (state.cameraGranted) {
-                    true -> {
-                        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-                        Viewfinder()
-                        StockPicker(landscape)
-                        Controls(landscape)
+            MaterialTheme(darkColorScheme()) {
+                Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(), Alignment.Center) {
+                    when (state.cameraGranted) {
+                        true -> {
+                            val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+                            if (landscape) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                                StockPicker(true)
+                                Viewfinder(Modifier.weight(1f))
+                                Controls(true)
+                            } else Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                StockPicker(false)
+                                Viewfinder(Modifier.weight(1f))
+                                Controls(false)
+                            }
+                        }
+                        false -> Text("Camera permission is required to use Iris.", color = Color.White)
+                        null -> Unit
                     }
-                    false -> Text("Camera permission is required to use Iris.")
-                    null -> Unit
                 }
             }
         }
     }
 
     @Composable
-    private fun BoxScope.StockPicker(landscape: Boolean) {
+    private fun StockPicker(landscape: Boolean) {
         val chips: @Composable () -> Unit = {
             state.stocks.forEach { stock ->
                 FilterChip(
@@ -77,22 +99,23 @@ class MainActivity : ComponentActivity() {
                         send(Event.SelectStock(stock))
                         renderer?.setLut(loadLut())
                     },
+                    colors = chipColors,
                     label = { Text(stock) }
                 )
             }
         }
         if (landscape) Column(
-            Modifier.align(Alignment.CenterStart).safeDrawingPadding().padding(8.dp).verticalScroll(rememberScrollState()),
+            Modifier.padding(8.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) { chips() }
         else Row(
-            Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(8.dp).horizontalScroll(rememberScrollState()),
+            Modifier.padding(8.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) { chips() }
     }
 
     @Composable
-    private fun BoxScope.Controls(landscape: Boolean) {
+    private fun Controls(landscape: Boolean) {
         val record: @Composable () -> Unit = {
             Button(onClick = { if (state.recording) stopRecording() else startRecording() }) {
                 Text(if (state.recording) "Stop" else "Record")
@@ -107,17 +130,18 @@ class MainActivity : ComponentActivity() {
                         send(Event.SelectFormat(format))
                         renderer?.setFormat(format)
                     },
+                    colors = chipColors,
                     label = { Text(format.label) }
                 )
             }
         }
         if (landscape) Column(
-            Modifier.align(Alignment.CenterEnd).safeDrawingPadding().padding(16.dp),
+            Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) { formats(); record() }
         else Row(
-            Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
+            Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) { record(); formats() }
@@ -158,7 +182,11 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun Viewfinder() = AndroidView(
+    private fun Viewfinder(slot: Modifier) = Box(slot, Alignment.Center) { ViewfinderSurface() }
+
+    /** The only area the GL surface occupies: 4:3, fit-centred in the slot between the controls. */
+    @Composable
+    private fun ViewfinderSurface() = AndroidView(
         modifier = Modifier.aspectRatio(4f / 3f),
         factory = {
             SurfaceView(it).apply {
