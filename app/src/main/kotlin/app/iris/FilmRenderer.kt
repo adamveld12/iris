@@ -11,6 +11,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
+import android.util.Log
 import android.view.Surface
 import androidx.camera.core.SurfaceRequest
 
@@ -83,14 +84,24 @@ void main() {
     o = vec4(c, 1.0);
 }"""
 
+/** Camera orientation inputs that decide the frame rotation. */
+data class FrameOrientation(val cameraTransformApplied: Boolean, val rotationDegrees: Int, val displayRotationDegrees: Int)
+
+/**
+ * Clockwise rotation to apply on top of the SurfaceTexture transform. With a camera transform the camera has already written
+ * the sensor orientation into the Surface (and so into the SurfaceTexture transform), leaving only the display rotation to
+ * undo: counter-rotate by it. Otherwise apply CameraX's sensor-to-target [FrameOrientation.rotationDegrees].
+ */
+fun frameTurn(o: FrameOrientation): Int =
+    if (o.cameraTransformApplied) (360 - o.displayRotationDegrees) % 360 else o.rotationDegrees % 360
+
 /**
  * Fills [out] (column-major mat4) with the map from a 4:3 landscape output frame (uv 0..1) to buffer uv before the
- * SurfaceTexture transform: the buffer is rotated clockwise by [rotation] - 90 degrees, then centre-cropped to 4:3. The 90 is
- * already applied by the SurfaceTexture transform, so rotating by the full [rotation] left the image 90 degrees clockwise.
+ * SurfaceTexture transform: the buffer is rotated clockwise by [frameTurn], then centre-cropped to 4:3.
  * The same matrix feeds the viewfinder and the encoder, so they always show the same frame.
  */
-fun frameTransform(bufW: Int, bufH: Int, rotation: Int, out: FloatArray) {
-    val turn = (rotation + 270) % 360
+fun frameTransform(bufW: Int, bufH: Int, orientation: FrameOrientation, out: FloatArray) {
+    val turn = frameTurn(orientation)
     val quarter = turn / 90 % 2 == 1
     val upW = (if (quarter) bufH else bufW).toFloat()
     val upH = (if (quarter) bufW else bufH).toFloat()
@@ -125,8 +136,8 @@ class FilmRenderer {
     private val frameMatrix = FloatArray(16)
     private var bufW = 1
     private var bufH = 1
-    private var liveRotation = 0
-    private var rotation = 0
+    private var liveOrientation = FrameOrientation(true, 0, 0)
+    private var orientation = liveOrientation
     private var config: EGLConfig? = null
     private var encSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var encStartNanos = -1L
@@ -185,8 +196,13 @@ class FilmRenderer {
         val s = Surface(st)
         request.provideSurface(s, { handler.post(it) }) { s.release() }
         request.setTransformationInfoListener({ handler.post(it) }) {
-            liveRotation = it.rotationDegrees
+            liveOrientation = liveOrientation.copy(cameraTransformApplied = it.hasCameraTransform(), rotationDegrees = it.rotationDegrees)
         }
+    }
+
+    /** Display rotation as a [android.view.Surface] ROTATION_* constant. */
+    fun setDisplayRotation(rotation: Int) = handler.post {
+        liveOrientation = liveOrientation.copy(displayRotationDegrees = rotation * 90)
     }
 
     fun release() = handler.post {
@@ -217,8 +233,11 @@ class FilmRenderer {
         st.updateTexImage()
         if (lutSize == 0) return
         st.getTransformMatrix(texMatrix)
-        if (encSurface == EGL14.EGL_NO_SURFACE) rotation = liveRotation // locked while recording
-        frameTransform(bufW, bufH, rotation, frameMatrix)
+        if (encSurface == EGL14.EGL_NO_SURFACE && orientation != liveOrientation) { // locked while recording
+            orientation = liveOrientation
+            if (BuildConfig.DEBUG) Log.d("IrisRotation", "$orientation turn=${frameTurn(orientation)}")
+        }
+        frameTransform(bufW, bufH, orientation, frameMatrix)
         if (encSurface != EGL14.EGL_NO_SURFACE) {
             if (encStartNanos < 0) encStartNanos = st.timestamp
             val slot = frameSlot(st.timestamp - encStartNanos, format.fps)
