@@ -146,7 +146,7 @@ Real motion blur comes from the hardware, like a film camera: fixed shutter, aut
 | Linear capture | ISP edge enhancement is off and noise reduction minimal (or off). Where the camera supports `TONEMAP_MODE_CONTRAST_CURVE`, it applies a log curve (`ln(1+64x)/ln(65)`) so 8-bit capture keeps shadow detail; the first shader pass decodes the frame to scene-linear light (otherwise it decodes the camera's normal output with gamma 2.2) into a half-float low-res texture. The rest of the shader and the meter re-encode to display values (gamma 2.2) on sampling, so the look is unchanged. Without half-float render targets the low-res texture holds display-encoded 8-bit values |
 | Encoding | MediaCodec H.264 into an encoder surface; MediaMuxer → MP4 |
 | Frame rate | Camera runs at the film frame rate (18 or 24): the sensor frame duration and, in the auto-exposure fallback, the AE target range (the available range containing the rate with the smallest upper bound) follow the selected format, so nearly every camera frame becomes an encoded frame; the encoder's frame-slot logic still drops or holds frames to keep the output steady. The display refresh is hinted to the same rate |
-| Resolution / aspect | 720p, 4:3 |
+| Resolution / aspect | 720p, 4:3. The camera stream is requested at about 1280×960 (closest higher, else lower); the viewfinder surface is a fixed 960×720 that the display hardware scales to the screen |
 | Color | SDR only; HDR/10-bit capture disabled so colors match the LUTs |
 | Audio | Mic → AAC, muxed with the video; mute toggle |
 | Storage | Each clip saved to MediaStore `Movies/Iris/` right after recording |
