@@ -409,6 +409,7 @@ class FilmRenderer {
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uFlare"), flare[0], flare[1], flare[2], format.flare)
         GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uFog"), 1, fx.fog, 0)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHair"), 2, fx.hair, 0)
+        GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHole"), 1, format.hole, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
