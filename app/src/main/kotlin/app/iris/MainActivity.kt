@@ -3,8 +3,10 @@ package app.iris
 import android.Manifest
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.Bundle
 import java.nio.ByteBuffer
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.Toast
@@ -58,14 +60,14 @@ import androidx.compose.ui.viewinterop.AndroidView
 class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
     private var renderer: FilmRenderer? = null
+    private var surface: Surface? = null
     private fun send(e: Event) { state = reduce(state, e) }
     private val chipColors @Composable get() = FilterChipDefaults.filterChipColors(
         labelColor = Color.White, selectedLabelColor = Color.White, selectedContainerColor = Color(0xFF8A4B14),
         disabledLabelColor = Color.White.copy(alpha = 0.4f)
     )
     private fun applyCamera() {
-        send(Event.Sensor(camera.exposureLimits))
-        if (state.limits != null) camera.setExposure(state.exposure)
+        applyFrameRate()
         send(Event.ManualFocus(camera.manualFocus))
         renderer?.setLogInput(camera.logEncoded)
         renderer?.setSplit(state.manualFocus)
@@ -74,6 +76,14 @@ class MainActivity : ComponentActivity() {
         camera.setAeLock(state.aeLock)
         camera.setBacklight(state.backlight)
         camera.setLinearZoom(state.zoom)
+    }
+
+    /** Runs the camera and the display at the film frame rate; the exposure limits follow the frame duration. */
+    private fun applyFrameRate() {
+        camera.setFrameRate(state.format.fps)
+        send(Event.Sensor(camera.exposureLimits))
+        if (state.limits != null) camera.setExposure(state.exposure)
+        if (Build.VERSION.SDK_INT >= 30) surface?.setFrameRate(state.format.fps.toFloat(), Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
     }
 
     /** Auto exposure: steps the loop on a new reading and sends the result to the sensor when it changed. */
@@ -163,6 +173,7 @@ class MainActivity : ComponentActivity() {
                     onClick = {
                         send(Event.SelectFormat(format))
                         renderer?.setFormat(format)
+                        applyFrameRate()
                     },
                     colors = chipColors,
                     label = { Text(format.label) }
@@ -333,6 +344,7 @@ class MainActivity : ComponentActivity() {
             SurfaceView(it).apply {
                 holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(h: SurfaceHolder) {
+                        surface = h.surface
                         renderer = FilmRenderer().also { r ->
                             r.start(h.surface)
                             r.setLut(loadLut(), stockInfo(state.stock))
@@ -347,6 +359,7 @@ class MainActivity : ComponentActivity() {
                     }
                     override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) = Unit
                     override fun surfaceDestroyed(h: SurfaceHolder) {
+                        surface = null
                         camera.unbind()
                         renderer?.release()
                         renderer = null

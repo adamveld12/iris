@@ -14,8 +14,13 @@ data class Exposure(val iso: Int, val nanos: Long)
 /** What the sensor allows for manual exposure, and the lens's fixed [aperture] as an f-number. */
 data class ExposureLimits(val minIso: Int, val maxIso: Int, val minNanos: Long, val maxNanos: Long, val aperture: Float)
 
-/** The camera runs at a fixed 30 fps, so an exposure can be at most one frame long. */
-const val FRAME_NANOS = 33_333_333L
+/** The camera runs at the film frame rate, so an exposure can be at most one frame long. */
+fun frameNanos(fps: Int): Long = 1_000_000_000L / fps
+
+/** The camera's AE target range for [fps]: the available range containing it with the smallest upper bound, else the one nearest; (fps, fps) when none are listed. */
+fun fpsRange(available: Array<Range<Int>>?, fps: Int): Range<Int> =
+    available?.filter { fps in it }?.minWithOrNull(compareBy({ it.upper }, { -it.lower }))
+        ?: available?.minByOrNull { abs(it.upper - fps) } ?: Range(fps, fps)
 
 /** Gamma-encoded luma of 18% grey (0.18^(1/2.2)), the exposure target; the meter pass display-encodes the linear luma, so this holds for linear capture too. */
 private const val GREY_LUMA = 0.4586f
@@ -27,10 +32,10 @@ private const val AE_RATE = 0.5f
 /** Errors smaller than this (EV) are left alone so the exposure does not pump. */
 private const val AE_DEADBAND_EV = 0.1f
 
-/** Limits for manual exposure, or null when the sensor cannot be controlled manually. [aperture] falls back to f/1.8. */
-fun exposureLimits(manualSensor: Boolean, iso: Range<Int>?, nanos: Range<Long>?, apertures: FloatArray?): ExposureLimits? =
+/** Limits for manual exposure, or null when the sensor cannot be controlled manually. The longest exposure is one frame at [fps]. [aperture] falls back to f/1.8. */
+fun exposureLimits(manualSensor: Boolean, iso: Range<Int>?, nanos: Range<Long>?, apertures: FloatArray?, fps: Int): ExposureLimits? =
     if (!manualSensor || iso == null || nanos == null) null
-    else ExposureLimits(iso.lower, iso.upper, nanos.lower, minOf(nanos.upper, FRAME_NANOS), apertures?.firstOrNull() ?: 1.8f)
+    else ExposureLimits(iso.lower, iso.upper, nanos.lower, minOf(nanos.upper, frameNanos(fps)), apertures?.firstOrNull() ?: 1.8f)
 
 fun shutterNanos(format: Format): Long = (format.shutterSeconds * 1e9f).toLong()
 
