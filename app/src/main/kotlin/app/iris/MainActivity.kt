@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        state = State(assets.list("luts")!!.filter { it.endsWith(".cube") }.map { it.removeSuffix(".cube") }.sorted())
+        state = State(latestStocks(assets.list("luts")!!.filter { it.endsWith(".cube") }.map { it.removeSuffix(".cube") }))
         permission.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
         enableEdgeToEdge(SystemBarStyle.dark(Color.Black.toArgb()), SystemBarStyle.dark(Color.Black.toArgb()))
         window.setBackgroundDrawable(ColorDrawable(Color.Black.toArgb()))

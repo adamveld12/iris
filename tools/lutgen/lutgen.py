@@ -63,10 +63,11 @@ def grade(rgb, p):
     curves = p["curves"] if "curves" in p else {"r": p["curve"], "g": p["curve"], "b": p["curve"]}
     ro = p.get("highlight_rolloff", {"start": 0.8, "strength": 0.0})
     lift = p.get("black_lift", 0.0)
+    lifts = lift if isinstance(lift, list) else [lift] * 3
     out = []
-    for v, ch in zip((r, g, b), "rgb"):
+    for v, ch, l in zip((r, g, b), "rgb", lifts):
         v = rolloff(apply_curve(v, curves[ch]), ro["start"], ro["strength"])
-        out.append(clamp01(lift + v * (1 - lift)))
+        out.append(clamp01(l + v * (1 - l)))
     return out
 
 
