@@ -183,8 +183,41 @@ float splitOffset() {
     }
     return 0.04 * (1.0 - smoothstep(0.0, 0.2, g));
 }
+// Soft hair profile: coverage at distance [d] from the hair's centreline at [s] (0..1 along it), about 4-5 px wide with a stronger core,
+// slightly varying thickness and tapered ends.
+float hairLine(float d, float s, float px) {
+    float sigma = px * (1.0 + 0.2 * sin(s * 23.0 + uHair[1].y));
+    return exp(-0.5 * d * d / (sigma * sigma)) * smoothstep(0.0, 0.1, s) * smoothstep(1.0, 0.9, s);
+}
+// Hair in the gate at film position [fp]: one lazy trochoid loop with a slow S bend, as a polyline of 32 segments; 0 far from it.
+float gateHair(vec2 fp, float px) {
+    vec2 hq = (fp - uHair[0].xy) * vec2(1.3333, 1.0);
+    float len = uHair[0].w;
+    float r = uHair[1].z;
+    if (length(hq) > len + 2.0 * r + 0.06) return 0.0;
+    vec2 hd = vec2(cos(uHair[0].z), sin(uHair[0].z));
+    vec2 q = vec2(dot(hq, hd), dot(hq, vec2(-hd.y, hd.x)));
+    float th = uHair[1].w * 6.2832;
+    float v = len / th;
+    float ph = uHair[1].y;
+    float dist = 1e3;
+    float at = 0.0;
+    vec2 prev = vec2(0.0);
+    for (int i = 1; i <= 32; i++) { // loops form when the radius exceeds the advance per radian
+        float u = float(i) / 32.0;
+        float t = u * th;
+        vec2 cur = vec2(v * t - r * (sin(t + ph) - sin(ph)), r * (cos(ph) - cos(t + ph)) + 0.05 * sin(2.5 * u + ph));
+        vec2 e = cur - prev;
+        float h = clamp(dot(q - prev, e) / dot(e, e), 0.0, 1.0);
+        float d = length(q - prev - e * h);
+        if (d < dist) { dist = d; at = u - (1.0 - h) / 32.0; }
+        prev = cur;
+    }
+    return hairLine(dist, at, px);
+}
 void main() {
     vec2 p = vP + uWeave;
+    float px = max(fwidth(vP.y), 1e-4);
     // Split-image focusing aid (viewfinder only): a centre circle whose halves shift sideways by the focus error.
     vec2 sp = (vP - 0.5) * vec2(1.3333, 1.0);
     float sr = length(sp);
@@ -215,6 +248,20 @@ void main() {
     c *= exp2(clamp(uAdj.y * (f.a - gauss(p + so, uAdj.x).a) * 14.0, -0.5, 0.5));
     // Halation: each channel's blurred light added back in linear light, normalised so grey stays grey.
     c = (c + uHalK * halo(p + so)) / (1.0 + uHalK);
+    // Hairs in the way of the light are exposure changes of about 6 stops after halation and before grain and the stock curve: negatives gain
+    // light and print white, reversal stocks lose it and print the stock's black. Signed strength is light (+) or dark (-).
+    float hairStops = 0.0;
+    if (uHair[1].x != 0.0) hairStops += uHair[1].x * gateHair(vP + uWeave, px);
+    if (uDust > 0.0 && hash(vec2(150.0, uDustSeed)) < 0.12 * uDust) { // an occasional short curved hair
+        vec2 hq = (vP - vec2(hash(vec2(151.0, uDustSeed)), hash(vec2(152.0, uDustSeed)))) * vec2(1.3333, 1.0);
+        float ha = hash(vec2(153.0, uDustSeed)) * 6.28;
+        vec2 hd = vec2(cos(ha), sin(ha));
+        float len = mix(0.03, 0.08, hash(vec2(154.0, uDustSeed)));
+        float u = dot(hq, hd);
+        float v = dot(hq, vec2(-hd.y, hd.x)) - (hash(vec2(155.0, uDustSeed)) - 0.5) * 6.0 * u * u;
+        hairStops += (uNegative - 0.5) * 1.5 * hairLine(abs(v), u / len, px) * step(0.0, u) * step(u, len);
+    }
+    c *= exp2(6.0 * hairStops);
     // Grain: filtered, layer-correlated Gaussian noise (decoded from the texture bytes) added in log exposure, fading out in the top stops.
     float gs = log2(max(dot(c, vec3(0.299, 0.587, 0.114)), exp2(-12.0)) / 0.18);
     vec2 gq = vP * vec2(960.0, 720.0) / uGrainK.x;
@@ -222,7 +269,6 @@ void main() {
     c *= exp2(uGrainK.y * (1.0 - smoothstep(1.5, 3.0, gs)) * (uGrainK.z > 0.5 ? g.ggg : g));
     c = texture(uLut, logExposure(c) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
     c = fade(c, uFade);
-    float px = max(fwidth(vP.y), 1e-4);
     for (int k = 0; k < 3; k++) { // vertical scratches, about 1px wide, wobbling and partial height
         vec4 s = uScratch[k];
         if (s.y == 0.0) continue;
@@ -244,38 +290,7 @@ void main() {
         float light = step(mix(0.88, 0.12, uNegative), hash(vec2(fk + 100.0, uDustSeed)));
         c = mix(c, vec3(light), on * (1.0 - smoothstep(re * 0.7, re, length(q))) * mix(0.85, 0.5, light * (1.0 - uNegative)));
     }
-    if (uDust > 0.0) { // an occasional short curved hair
-        float on = step(hash(vec2(150.0, uDustSeed)), 0.12 * uDust);
-        vec2 hq = (vP - vec2(hash(vec2(151.0, uDustSeed)), hash(vec2(152.0, uDustSeed)))) * vec2(1.3333, 1.0);
-        float ha = hash(vec2(153.0, uDustSeed)) * 6.28;
-        vec2 hd = vec2(cos(ha), sin(ha));
-        float len = mix(0.03, 0.08, hash(vec2(154.0, uDustSeed)));
-        float u = dot(hq, hd);
-        float v = dot(hq, vec2(-hd.y, hd.x)) - (hash(vec2(155.0, uDustSeed)) - 0.5) * 6.0 * u * u;
-        float hair = on * step(0.0, u) * step(u, len) * (1.0 - smoothstep(px * 0.4, px * 1.2, abs(v)));
-        c = mix(c, vec3(uNegative), hair * 0.75);
-    }
     if (uGate > 0.5) c = gate(c, vP + uWeave);
-    if (uHair[1].x != 0.0) { // hair in the gate: a long thin curl that stays put for seconds; signed strength is light (+) or dark (-)
-        vec2 hq = (vP + uWeave - uHair[0].xy) * vec2(1.3333, 1.0);
-        vec2 hd = vec2(cos(uHair[0].z), sin(uHair[0].z));
-        vec2 q = vec2(dot(hq, hd), dot(hq, vec2(-hd.y, hd.x)));
-        float th = uHair[1].w * 6.2832;
-        float v = uHair[0].w / th;
-        float r = uHair[1].z;
-        float ph = uHair[1].y;
-        float dist = 1e3;
-        vec2 prev = vec2(0.0);
-        for (int i = 1; i <= 24; i++) { // trochoid: loops form when the radius exceeds the advance per radian
-            float t = float(i) / 24.0 * th;
-            vec2 cur = vec2(v * t - r * (sin(t + ph) - sin(ph)), r * (cos(ph) - cos(t + ph)));
-            vec2 e = cur - prev;
-            dist = min(dist, length(q - prev - e * clamp(dot(q - prev, e) / dot(e, e), 0.0, 1.0)));
-            prev = cur;
-        }
-        float hair = 1.0 - smoothstep(px * (0.5 + 0.5 * uNegative), px * (1.5 + 0.5 * uNegative), dist);
-        c = mix(c, vec3(step(0.0, uHair[1].x)), abs(uHair[1].x) * hair);
-    }
     if (uSplit > 0.5) {
         float ring = 1.0 - smoothstep(0.0, px * 1.5, abs(sr - 0.09));
         float bar = (1.0 - smoothstep(0.0, px * 1.5, abs(sp.y))) * step(sr, 0.09);
