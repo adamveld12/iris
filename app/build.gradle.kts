@@ -15,6 +15,7 @@ android {
         versionName = "0.1"
     }
     sourceSets["main"].assets.srcDir("../assets")
+    androidResources { ignoreAssetsPattern = "params" }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
