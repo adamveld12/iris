@@ -342,6 +342,7 @@ class MainActivity : ComponentActivity() {
         modifier = Modifier.aspectRatio(4f / 3f),
         factory = {
             SurfaceView(it).apply {
+                holder.setFixedSize(VIDEO_W, VIDEO_H)
                 holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(h: SurfaceHolder) {
                         surface = h.surface
