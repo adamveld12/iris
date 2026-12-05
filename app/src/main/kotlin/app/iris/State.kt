@@ -16,7 +16,9 @@ data class State(val stocks: List<String> = emptyList(), val stock: String = sto
     val filter85: Boolean = true,
     /** Sensor limits for manual exposure; null while unknown or when the device has no manual sensor. */
     val limits: ExposureLimits? = null,
-    val exposure: Exposure = Exposure(100, 25_000_000L)
+    val exposure: Exposure = Exposure(100, 25_000_000L),
+    /** Last metered centre-weighted luminance of the camera image. */
+    val luma: Float = 0.4586f
 )
 
 /** Power zoom speed in linear-zoom units per second. */
@@ -61,9 +63,9 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.Filter85 -> state.copy(filter85 = event.on)
     is Event.SelectStock -> state.copy(stock = event.stock)
     is Event.Sensor -> state.copy(limits = event.limits, exposure = event.limits?.let { Exposure(it.minIso, shutterNanos(state.format).coerceIn(it.minNanos, it.maxNanos)) } ?: state.exposure)
-    is Event.Meter -> state.limits?.let {
-        state.copy(exposure = nextExposure(state.exposure, event.luma, compensationEv(state), state.aeLock, it, shutterNanos(state.format)))
-    } ?: state
+    is Event.Meter -> state.copy(luma = event.luma, exposure = state.limits?.let {
+        nextExposure(state.exposure, event.luma, compensationEv(state), state.aeLock, it, shutterNanos(state.format))
+    } ?: state.exposure)
 }
 
 /** Exposure compensation in EV the camera is metering with (backlight is +1 EV). */

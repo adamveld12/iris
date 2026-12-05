@@ -14,6 +14,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -175,7 +176,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         val exposure: @Composable () -> Unit = {
-            Needle(compensationEv(state), state.aeLock)
+            Needle(needlePosition(state), state.aeLock)
             FilterChip(
                 selected = state.aeLock,
                 onClick = {
@@ -262,11 +263,17 @@ class MainActivity : ComponentActivity() {
         Button(onClick = {}, interactionSource = source) { Text(label) }
     }
 
-    /** Exposure needle: a scale from -2 to +2 EV with a needle at [ev]; amber while the exposure is locked. */
+    /** Exposure needle at [position] (0..1) on an f/1.2 to f/22 scale with red zones at both ends; amber while the exposure is locked. */
     @Composable
-    private fun Needle(ev: Float, locked: Boolean) = Canvas(Modifier.size(72.dp, 24.dp)) {
-        for (i in 0..4) drawLine(Color.Gray, Offset(size.width * i / 4, size.height * 0.55f), Offset(size.width * i / 4, size.height), 2f)
-        val x = size.width * (ev + 2f) / 4f
+    private fun Needle(position: Float, locked: Boolean) = Canvas(Modifier.size(96.dp, 24.dp)) {
+        val red = size.width * NEEDLE_RED
+        drawRect(Color(0x99FF3B30), Offset.Zero, Size(red, size.height))
+        drawRect(Color(0x99FF3B30), Offset(size.width - red, 0f), Size(red, size.height))
+        for (n in listOf(1.4f, 2f, 2.8f, 4f, 5.6f, 8f, 11f, 16f)) {
+            val x = size.width * needleFraction(n)
+            drawLine(Color.Gray, Offset(x, size.height * 0.55f), Offset(x, size.height), 2f)
+        }
+        val x = size.width * position
         drawLine(if (locked) Color(0xFFFFB347) else Color.White, Offset(x, 0f), Offset(x, size.height), 4f)
     }
 
