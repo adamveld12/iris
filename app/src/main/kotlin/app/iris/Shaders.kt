@@ -49,6 +49,7 @@ uniform float uFlicker;
 uniform float uHal;
 uniform float uFade;
 uniform float uGate;
+uniform float uGain;
 uniform float uFringe;
 uniform vec4 uDrift;
 uniform vec4 uLeak;
@@ -160,5 +161,5 @@ void main() {
     vec3 gc = vec3(vnoise(gp + 17.0), vnoise(gp + 31.0), vnoise(gp + 53.0)) * 0.65 + vec3(vnoise(gp * 2.1 + 11.0), vnoise(gp * 2.1 + 23.0), vnoise(gp * 2.1 + 41.0)) * 0.35;
     vec3 g = (mix(vec3(gl), gc, 0.4) - 0.5) * 1.7;
     c += g * uGrainStrength * (1.0 - 0.8 * smoothstep(0.5, 1.0, dot(c, vec3(0.299, 0.587, 0.114))));
-    o = vec4(c, 1.0);
+    o = vec4(c * uGain, 1.0);
 }"""

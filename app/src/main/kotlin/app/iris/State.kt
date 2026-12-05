@@ -6,7 +6,9 @@ data class State(val stocks: List<String> = emptyList(), val stock: String = sto
     val format: Format = MM_16,
     val gate: Boolean = false,
     val aeLock: Boolean = false,
-    val backlight: Boolean = false
+    val backlight: Boolean = false,
+    val fade: Boolean = false,
+    val stopping: Boolean = false
 )
 
 sealed interface Event {
@@ -16,12 +18,16 @@ sealed interface Event {
     data class Gate(val on: Boolean) : Event
     data class AeLock(val on: Boolean) : Event
     data class Backlight(val on: Boolean) : Event
+    data class Fade(val on: Boolean) : Event
+    data object Stopping : Event
     data class SelectStock(val stock: String) : Event
 }
 
 fun reduce(state: State, event: Event): State = when (event) {
     is Event.Permissions -> state.copy(cameraGranted = event.camera, micGranted = event.mic)
-    is Event.Recording -> state.copy(recording = event.on)
+    is Event.Recording -> state.copy(recording = event.on, stopping = false)
+    is Event.Stopping -> state.copy(stopping = true)
+    is Event.Fade -> state.copy(fade = event.on)
     is Event.SelectFormat -> state.copy(format = event.format)
     is Event.Gate -> state.copy(gate = event.on)
     is Event.AeLock -> state.copy(aeLock = event.on)
