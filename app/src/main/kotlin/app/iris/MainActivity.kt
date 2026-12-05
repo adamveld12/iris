@@ -10,7 +10,10 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
@@ -51,6 +54,11 @@ class MainActivity : ComponentActivity() {
         labelColor = Color.White, selectedLabelColor = Color.White, selectedContainerColor = Color(0xFF8A4B14),
         disabledLabelColor = Color.White.copy(alpha = 0.4f)
     )
+    private fun applyCamera() {
+        camera.setAeLock(state.aeLock)
+        camera.setBacklight(state.backlight)
+    }
+
     private fun loadLut() = parseCube(assets.open("luts/${state.stock}.cube").bufferedReader().readText())
 
     private val recorder by lazy { ClipRecorder(cacheDir, MediaStoreClipStore(contentResolver)) }
@@ -145,16 +153,47 @@ class MainActivity : ComponentActivity() {
                 label = { Text("Gate") }
             )
         }
+        val exposure: @Composable () -> Unit = {
+            Needle(needleEv(state), state.aeLock)
+            FilterChip(
+                selected = state.aeLock,
+                onClick = {
+                    send(Event.AeLock(!state.aeLock))
+                    camera.setAeLock(state.aeLock)
+                },
+                colors = chipColors,
+                label = { Text("AE lock") }
+            )
+            FilterChip(
+                selected = state.backlight,
+                onClick = {
+                    send(Event.Backlight(!state.backlight))
+                    camera.setBacklight(state.backlight)
+                },
+                colors = chipColors,
+                label = { Text("Backlight") }
+            )
+        }
         if (landscape) Column(
-            Modifier.padding(16.dp),
+            Modifier.padding(8.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) { formats(); record() }
-        else Row(
-            Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) { record(); formats() }
+        ) { formats(); exposure(); record() }
+        else Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (group in listOf<@Composable () -> Unit>({ record(); formats() }, exposure)) Row(
+                Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) { group() }
+        }
+    }
+
+    /** Exposure needle: a scale from -2 to +2 EV with a needle at [ev]; amber while the exposure is locked. */
+    @Composable
+    private fun Needle(ev: Float, locked: Boolean) = Canvas(Modifier.size(72.dp, 24.dp)) {
+        for (i in 0..4) drawLine(Color.Gray, Offset(size.width * i / 4, size.height * 0.55f), Offset(size.width * i / 4, size.height), 2f)
+        val x = size.width * (ev + 2f) / 4f
+        drawLine(if (locked) Color(0xFFFFB347) else Color.White, Offset(x, 0f), Offset(x, size.height), 4f)
     }
 
     private fun startRecording() {
@@ -208,7 +247,7 @@ class MainActivity : ComponentActivity() {
                             r.setFormat(state.format)
                             r.setGate(state.gate)
                             r.setDisplayRotation(windowManager.defaultDisplay.rotation)
-                            camera.bind(this@MainActivity, r::onSurfaceRequest)
+                            camera.bind(this@MainActivity, r::onSurfaceRequest) { applyCamera() }
                         }
                     }
                     override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) = Unit
