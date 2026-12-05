@@ -2,7 +2,9 @@ package app.iris
 
 import android.content.Context
 import android.hardware.camera2.CaptureRequest
+import android.hardware.camera2.CameraCharacteristics
 import androidx.camera.camera2.interop.Camera2CameraControl
+import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.Camera
@@ -16,6 +18,9 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 
+/** Lens focus distance in diopters for a focus [position] from 0 (nearest the lens can focus) to 1 (infinity). */
+fun focusDiopters(position: Float, minDiopters: Float): Float = minDiopters * (1f - position)
+
 interface CameraSource {
     /** Binds the camera; [onBound] runs on the main thread once the controls below can be used. */
     fun bind(owner: LifecycleOwner, onRequest: (SurfaceRequest) -> Unit, onBound: () -> Unit)
@@ -27,6 +32,10 @@ interface CameraSource {
     fun setBacklight(on: Boolean)
     /** Linear zoom, 0 (wide) to 1 (tele). */
     fun setLinearZoom(zoom: Float)
+    /** Whether the lens focus distance can be set; valid once bound. */
+    val manualFocus: Boolean
+    /** Switches autofocus off and focuses at [position]: 0 near to 1 infinity. */
+    fun setFocus(position: Float)
 }
 
 /** Back camera, 4:3 preview delivered as a [SurfaceRequest]. */
@@ -35,6 +44,9 @@ class CameraXSource(private val context: Context) : CameraSource {
     private var provider: ProcessCameraProvider? = null
     private var preview: Preview? = null
     private var camera: Camera? = null
+    private var minDiopters = 0f
+
+    override val manualFocus get() = minDiopters > 0f
 
     override fun bind(owner: LifecycleOwner, onRequest: (SurfaceRequest) -> Unit, onBound: () -> Unit) {
         val future = ProcessCameraProvider.getInstance(context)
@@ -51,6 +63,8 @@ class CameraXSource(private val context: Context) : CameraSource {
             preview.setSurfaceProvider(ContextCompat.getMainExecutor(context), onRequest)
             p.unbindAll()
             camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+            minDiopters = Camera2CameraInfo.from(camera!!.cameraInfo)
+                .getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
             onBound()
         }, ContextCompat.getMainExecutor(context))
     }
@@ -76,6 +90,11 @@ class CameraXSource(private val context: Context) : CameraSource {
 
     override fun setLinearZoom(zoom: Float) {
         camera?.cameraControl?.setLinearZoom(zoom)
+    }
+
+    override fun setFocus(position: Float) {
+        option(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
+        option(CaptureRequest.LENS_FOCUS_DISTANCE, focusDiopters(position, minDiopters))
     }
 
     override fun unbind() {
