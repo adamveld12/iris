@@ -13,9 +13,11 @@ data class Format(
     /** Strength of lens flare ghosts and of the steady edge fog. */
     val flare: Float, val edgeFog: Float,
     /** Output pixels (of the 960x720 film resolution) per millimetre of film, from the frame width. */
-    val pxPerMm: Float
+    val pxPerMm: Float,
+    /** Sprocket hole in gate units: centre x, centre y offset above and below the frame middle, half width, half height. */
+    val hole: FloatArray
 )
 
-val SUPER_8 = Format("Super 8", 18, 3f, 1f, 0.004f, 0.06f, 1f, 1f, 1f, 1f, 1f, 0.8f, 1f / 40f, 1f, 1f, 960f / 5.79f)
-val MM_16 = Format("16mm", 24, 2f, 0.5f, 0.0012f, 0.02f, 0.4f, 0.15f, 0.4f, 0.35f, 0.4f, 0.3f, 1f / 50f, 0.4f, 0.15f, 960f / 10.26f)
+val SUPER_8 = Format("Super 8", 18, 3f, 1f, 0.004f, 0.06f, 1f, 1f, 1f, 1f, 1f, 0.8f, 1f / 40f, 1f, 1f, 960f / 5.79f, floatArrayOf(-0.658f, 0f, 0.096f, 0.118f))
+val MM_16 = Format("16mm", 24, 2f, 0.5f, 0.0012f, 0.02f, 0.4f, 0.15f, 0.4f, 0.35f, 0.4f, 0.3f, 1f / 50f, 0.4f, 0.15f, 960f / 10.26f, floatArrayOf(-0.704f, 0.43f, 0.103f, 0.071f))
 val FORMATS = listOf(MM_16, SUPER_8)
