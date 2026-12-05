@@ -29,11 +29,21 @@ data class IrisSizes(
     val sliderLength: Dp = 160.dp,
     val sliderTrack: Dp = 4.dp,
     val sliderThumb: Dp = 20.dp,
+    /** The record button: ring, red disc and the stop square it morphs into. */
+    val recordButton: Dp = 72.dp,
+    val recordInner: Dp = 56.dp,
+    val stopSquare: Dp = 28.dp,
+    val ringWidth: Dp = 3.dp,
+    /** The exposure meter's dots; the needle dot is larger. */
+    val meterDot: Dp = 6.dp,
+    val meterNeedle: Dp = 12.dp,
+    val menuMinWidth: Dp = 220.dp,
 )
 
 data class IrisShapes(
     val pill: RoundedCornerShape = RoundedCornerShape(percent = 50),
     val circle: RoundedCornerShape = CircleShape,
+    val panel: RoundedCornerShape = RoundedCornerShape(16.dp),
 )
 
 data class IrisMotion(
