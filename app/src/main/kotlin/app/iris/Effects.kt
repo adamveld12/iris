@@ -6,7 +6,9 @@ data class FrameFx(val weaveX: Float, val weaveY: Float, val flicker: Float,
     /** Three scratch slots as (x, signed opacity, y start, y end); opacity 0 when a slot is off. */
     val scratches: FloatArray,
     /** Exposure drift as (gradient dir x, dir y, gradient strength, overall level). */
-    val drift: FloatArray
+    val drift: FloatArray,
+    /** Hair in the gate as (x, y, angle, length, signed strength: light +, dark -; curl phase, amplitude, frequency); zeros when absent. */
+    val hair: FloatArray
 )
 
 private fun hash(a: Int, b: Int): Float {
@@ -51,6 +53,32 @@ private fun drift(format: Format, frame: Int, seed: Int): FloatArray {
     )
 }
 
+private const val HAIR_WINDOW = 30f
+
+/**
+ * A hair in the gate: each 30 s window holds one with probability 1/2, starting up to 10 s into the window and staying
+ * 5-20 s near a frame edge. Strength scales with the format's dust.
+ */
+private fun gateHair(format: Format, seconds: Float, seed: Int): FloatArray {
+    val epoch = Math.floor((seconds / HAIR_WINDOW).toDouble()).toInt()
+    val s = seed + 200
+    val start = epoch * HAIR_WINDOW + hash(epoch, s) * 10f
+    val out = FloatArray(8)
+    if (hash(epoch, s + 2) >= 0.5f || seconds < start || seconds > start + 5f + 15f * hash(epoch, s + 1)) return out
+    val edge = (hash(epoch, s + 3) * 4).toInt()
+    val along = 0.15f + 0.7f * hash(epoch, s + 4)
+    val inset = 0.02f + 0.07f * hash(epoch, s + 5)
+    out[0] = when (edge) { 0 -> inset; 1 -> 1f - inset; else -> along }
+    out[1] = when (edge) { 0, 1 -> along; 2 -> inset; else -> 1f - inset }
+    out[2] = (if (edge < 2) Math.PI.toFloat() / 2f else 0f) + (hash(epoch, s + 6) - 0.5f) * 1.2f
+    out[3] = 0.12f + 0.13f * hash(epoch, s + 8)
+    out[4] = (if (hash(epoch, s + 7) < 0.3f) 1f else -1f) * 0.9f * (0.3f + 0.7f * format.dust)
+    out[5] = hash(epoch, s + 9) * 2f * Math.PI.toFloat()
+    out[6] = 0.01f + 0.01f * hash(epoch, s + 10)
+    out[7] = 2f * Math.PI.toFloat() / (0.05f + 0.04f * hash(epoch, s + 11))
+    return out
+}
+
 fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
     // Weave: slow drift plus a little per-frame jitter, in output-frame uv units.
     fun weave(axis: Int) = ((smoothNoise(frame / 6f, seed + axis) - 0.5f) * 1.4f + (hash(frame, seed + axis + 10) - 0.5f) * 0.6f) * format.weave
@@ -65,7 +93,7 @@ fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
         weave(1), weave(2), 1f + (hash(frame, seed + 3) - 0.5f) * 2f * format.flicker,
         Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
         env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f,
-        scratches(format, frame, seed), drift(format, frame, seed)
+        scratches(format, frame, seed), drift(format, frame, seed), gateHair(format, frame.toFloat() / format.fps, seed)
     )
 }
 
