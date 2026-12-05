@@ -253,6 +253,7 @@ class FilmRenderer {
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDust"), format.dust)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDustSeed"), fx.dustSeed)
+        GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uScratch"), 3, fx.scratches, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 

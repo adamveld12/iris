@@ -2,7 +2,9 @@ package app.iris
 
 /** Per-frame random effect values, a pure function of the frame index and session seed. */
 data class FrameFx(val weaveX: Float, val weaveY: Float, val flicker: Float,
-    val leakDirX: Float, val leakDirY: Float, val leakIntensity: Float, val leakHue: Float, val dustSeed: Float
+    val leakDirX: Float, val leakDirY: Float, val leakIntensity: Float, val leakHue: Float, val dustSeed: Float,
+    /** Three scratch slots as (x, signed opacity, y start, y end); opacity 0 when a slot is off. */
+    val scratches: FloatArray
 )
 
 private fun hash(a: Int, b: Int): Float {
@@ -20,6 +22,23 @@ private fun smoothNoise(t: Float, seed: Int): Float {
     return hash(i, seed) * (1 - s) + hash(i + 1, seed) * s
 }
 
+private val SCRATCH_FRAMES = intArrayOf(7, 12, 19)
+
+/** Each slot holds one scratch for a whole epoch of [SCRATCH_FRAMES] frames, drifting slowly sideways, then picks again. */
+private fun scratches(format: Format, frame: Int, seed: Int): FloatArray = FloatArray(12).also { out ->
+    for (k in 0..2) {
+        val f = frame + k * 5
+        val epoch = f / SCRATCH_FRAMES[k]
+        val s = seed + 100 + k * 7
+        if (hash(epoch, s) >= 0.5f * format.scratch) continue
+        val y0 = hash(epoch, s + 5) * 0.5f
+        out[k * 4] = 0.05f + 0.9f * hash(epoch, s + 1) + (hash(epoch, s + 2) - 0.5f) * 0.0008f * (f % SCRATCH_FRAMES[k])
+        out[k * 4 + 1] = (if (hash(epoch, s + 3) < 0.8f) 1f else -1f) * (0.12f + 0.25f * hash(epoch, s + 4))
+        out[k * 4 + 2] = y0
+        out[k * 4 + 3] = y0 + 0.3f + 0.5f * hash(epoch, s + 6)
+    }
+}
+
 fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
     // Weave: slow drift plus a little per-frame jitter, in output-frame uv units.
     fun weave(axis: Int) = ((smoothNoise(frame / 6f, seed + axis) - 0.5f) * 1.4f + (hash(frame, seed + axis + 10) - 0.5f) * 0.6f) * format.weave
@@ -33,6 +52,7 @@ fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
     return FrameFx(
         weave(1), weave(2), 1f + (hash(frame, seed + 3) - 0.5f) * 2f * format.flicker,
         Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
-        env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f
+        env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f,
+        scratches(format, frame, seed)
     )
 }
