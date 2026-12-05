@@ -67,7 +67,9 @@ Stocks also differ in how dirt shows: Vision3 stocks are negative film, so dust,
 
 ### 4.3 Effects
 Applied every frame, in this order:
-`camera frame (softness: rendered at low resolution, colour fringing at sampling) → adjacency (log luminance) → halation (in linear light) → grain (log exposure) → stock LUT → stock edits → lens flare → faded tone → vignette → exposure drift → flicker → gate weave → light leaks → edge fog → dust, scratches and hair in the gate → film gate overlay (optional)`
+`camera frame (softness: rendered at low resolution, colour fringing at sampling) → in-camera light, in linear light: vignette, lens flare, exposure drift, flicker, fade in/out, light leaks, edge fog → adjacency (log luminance) → halation (in linear light) → grain (log exposure) → stock LUT (incl. stock edits) → faded tone → dust, scratches and hair → film gate overlay (optional)`
+
+Physical reason: effects that are light reaching the film inside the camera (lens: vignette, flare; exposure: drift, flicker, shutter fade; stray light: leaks, fog) expose the film, so highlights they create get halation, grain and the stock's tone curve like real ones; gate weave moves the image first. Fade (print ageing), dust, scratches, hairs and the gate are properties of the processed film and print, so they come after the LUT in display space. Multiplicative factors are applied as `pow(factor, 2.2)` and additive terms as `pow(term, 2.2)` so they keep roughly their display-space look in linear light. Leaks and flares do not themselves feed the halation blur (it samples the camera image only)`
 
 | Effect | Notes |
 |---|---|
