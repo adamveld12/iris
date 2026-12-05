@@ -242,7 +242,6 @@ class FilmRenderer {
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLut"), 1)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uLowSize"), lowW.toFloat(), lowH.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLutSize"), lutSize.toFloat())
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTime"), (timestamp / 1e9 % 1000).toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainSize"), format.grainSize)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainStrength"), format.grainStrength)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVig"), format.vignette)
