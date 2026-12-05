@@ -127,7 +127,7 @@ class MainActivity : ComponentActivity() {
                     selected = stock == state.stock,
                     onClick = {
                         send(Event.SelectStock(stock))
-                        renderer?.setLut(loadLut())
+                        renderer?.setLut(loadLut(), stockInfo(state.stock).monochrome)
                     },
                     colors = chipColors,
                     label = { Text(stock) }
@@ -331,7 +331,7 @@ class MainActivity : ComponentActivity() {
                     override fun surfaceCreated(h: SurfaceHolder) {
                         renderer = FilmRenderer().also { r ->
                             r.start(h.surface)
-                            r.setLut(loadLut())
+                            r.setLut(loadLut(), stockInfo(state.stock).monochrome)
                             r.setFormat(state.format)
                             r.setGate(state.gate)
                             r.setFade(state.fade)

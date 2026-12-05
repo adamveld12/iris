@@ -68,6 +68,9 @@ uniform float uDust;
 uniform float uDustSeed;
 uniform vec4 uScratch[3];
 uniform float uTilt;
+uniform vec3 uHalTint;
+uniform vec4 uFlare;
+uniform vec3 uFog;
 uniform vec4 uHair[2];
 in vec2 vP;
 out vec4 o;
@@ -94,7 +97,9 @@ vec3 fade(vec3 c, float f) {
     c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.0 - 0.18 * f);
     c *= mix(vec3(1.0), vec3(1.06, 1.0, 0.88), f);
     vec3 lift = f * vec3(0.075, 0.065, 0.055);
-    return lift + c * (1.0 - lift);
+    c = lift + c * (1.0 - lift);
+    // Split tone in the shadows only: a slight push toward blue/purple.
+    return c + (1.0 - smoothstep(0.0, 0.4, dot(c, vec3(0.299, 0.587, 0.114)))) * f * vec3(0.012, 0.0, 0.04);
 }
 // Film gate, attached to the (weaving) image at [gv]: slightly tilted, soft ragged-edged frame window with a bulging, darker right edge,
 // dark notches and clumps in the corners, the image spilling faintly past the edge, thin frame lines with slivers of the adjacent
@@ -127,9 +132,21 @@ vec3 film(vec2 p) {
     return (textureLod(uLow, p + t, 0.0).rgb + textureLod(uLow, p - t, 0.0).rgb
         + textureLod(uLow, p + vec2(t.x, -t.y), 0.0).rgb + textureLod(uLow, p + vec2(-t.x, t.y), 0.0).rgb) * 0.25;
 }
-// Highlight glow from a blurry mip of the low-res image: luminance threshold with a soft knee.
+float lumAt(vec2 p, float lod) { return dot(textureLod(uLow, p, lod).rgb, vec3(0.299, 0.587, 0.114)); }
+// Highlight bloom from two blurry mips of the low-res image (luminance threshold with a soft knee); the wider one counts more the brighter the highlight.
 float glowAt(vec2 p) {
-    return smoothstep(0.55, 0.95, dot(textureLod(uLow, p, 2.0).rgb, vec3(0.299, 0.587, 0.114)));
+    float a = lumAt(p, 2.0);
+    return smoothstep(0.55, 0.95, a) + smoothstep(0.5, 0.95, lumAt(p, 4.0)) * smoothstep(0.5, 1.0, a);
+}
+// A soft disc with a slightly brighter rim, radius r (in height units) at ctr.
+float disc(vec2 ctr, float r) {
+    float d = length((vP - ctr) * vec2(1.3333, 1.0));
+    return smoothstep(r, r * 0.6, d) * 0.5 + (1.0 - smoothstep(0.0, r * 0.12, abs(d - r * 0.8))) * 0.5;
+}
+// Lens flare: purple and green ghosts of the brightest region, mirrored through the frame centre.
+vec3 ghosts() {
+    vec2 b = uFlare.xy;
+    return (disc(vec2(1.0) - b, 0.1) * vec3(0.6, 0.25, 0.9) + disc(0.5 - (b - 0.5) * 0.45, 0.06) * vec3(0.2, 0.9, 0.4)) * (uFlare.z * uFlare.w * 0.1);
 }
 float lum(vec2 p) { return dot(textureLod(uLow, p, 0.0).rgb, vec3(0.299, 0.587, 0.114)); }
 // Split-image offset from the centre's sharpness: local contrast at the low-res pixel scale at four points near the centre.
@@ -156,7 +173,7 @@ void main() {
     float glow = (glowAt(p + vec2(0.05, 0.04)) + glowAt(p + vec2(-0.05, 0.04))
         + glowAt(p + vec2(0.05, -0.04)) + glowAt(p + vec2(-0.05, -0.04))) * 0.25;
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
-    c += glow * 0.6 * uHal * vec3(1.0, 0.32, 0.08);
+    c += glow * 0.45 * uHal * uHalTint + ghosts();
     c = fade(c, uFade);
     vec2 d = vP - 0.5;
     // Vignette follows the 4:3 frame: rounded-rect falloff, centred slightly off so the corners are uneven.
@@ -165,6 +182,8 @@ void main() {
     c *= (1.0 - uVig * 0.75 * vig) * uFlicker * (1.0 + uDrift.z * dot(d, uDrift.xy) * 2.0 + uDrift.w);
     float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
     c += mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z;
+    float fg = smoothstep(0.2, 0.5, dot(d, uFog.xy));
+    c += vec3(1.0, 0.32, 0.08) * fg * fg * uFog.z * 0.2;
     float px = max(fwidth(vP.y), 1e-4);
     for (int k = 0; k < 3; k++) { // vertical scratches, about 1px wide, wobbling and partial height
         vec4 s = uScratch[k];
