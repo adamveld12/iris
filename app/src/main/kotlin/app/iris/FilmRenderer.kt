@@ -43,9 +43,13 @@ data class FrameOrientation(val cameraTransformApplied: Boolean, val rotationDeg
 fun frameTurn(o: FrameOrientation): Int =
     if (o.cameraTransformApplied) (360 - o.displayRotationDegrees) % 360 else o.rotationDegrees % 360
 
+/** True when the SurfaceTexture transform [m] (column-major mat4) contains a quarter turn, so its input space has width and height swapped. */
+fun hasQuarterTurn(m: FloatArray): Boolean = Math.abs(m[0]) < Math.abs(m[1])
+
 /**
- * Fills [out] (column-major mat4) with the map from a 4:3 landscape output frame (uv 0..1) to buffer uv before the
- * SurfaceTexture transform: the buffer is rotated clockwise by [frameTurn], then centre-cropped to 4:3.
+ * Fills [out] (column-major mat4) with the map from a 4:3 landscape output frame (uv 0..1) to the uv the SurfaceTexture
+ * transform takes as input, whose image is [bufW]x[bufH] (the buffer size, swapped when that transform has a quarter turn):
+ * the image is rotated clockwise by [frameTurn], then centre-cropped to 4:3.
  * The same matrix feeds the viewfinder and the encoder, so they always show the same frame.
  */
 fun frameTransform(bufW: Int, bufH: Int, orientation: FrameOrientation, out: FloatArray) {
@@ -98,6 +102,7 @@ class FilmRenderer {
     private val frameMatrix = FloatArray(16)
     private var bufW = 1
     private var bufH = 1
+    private var logPending = true
     private var liveOrientation = FrameOrientation(true, 0, 0)
     private var orientation = liveOrientation
     private var config: EGLConfig? = null
@@ -224,6 +229,7 @@ class FilmRenderer {
     fun onSurfaceRequest(request: SurfaceRequest) = handler.post {
         val st = cameraTexture ?: return@post
         bufW = request.resolution.width; bufH = request.resolution.height
+        logPending = true
         st.setDefaultBufferSize(bufW, bufH)
         val s = Surface(st)
         request.provideSurface(s, { handler.post(it) }) { s.release() }
@@ -270,8 +276,13 @@ class FilmRenderer {
         if (encSurface == EGL14.EGL_NO_SURFACE && orientation != liveOrientation) { // locked while recording
             orientation = liveOrientation
             if (BuildConfig.DEBUG) Log.d("IrisRotation", "$orientation turn=${frameTurn(orientation)}")
+            logPending = true
         }
-        frameTransform(bufW, bufH, orientation, frameMatrix)
+        val quarter = hasQuarterTurn(texMatrix)
+        val inW = if (quarter) bufH else bufW
+        val inH = if (quarter) bufW else bufH
+        frameTransform(inW, inH, orientation, frameMatrix)
+        if (logPending) { logPending = false; logFrame(inW, inH, quarter) }
         EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
         renderLow()
         if (st.timestamp - lastMeterNanos >= METER_NANOS) { lastMeterNanos = st.timestamp; meter() }
@@ -292,6 +303,18 @@ class FilmRenderer {
         }
         if (shaded) blitTo(previewSurface) else drawTo(previewSurface, st.timestamp, true)
         EGL14.eglSwapBuffers(display, previewSurface)
+    }
+
+    /** One-off diagnostic of the frame geometry, for `adb logcat -s Iris`. */
+    private fun logFrame(inW: Int, inH: Int, quarter: Boolean) {
+        val size = IntArray(2)
+        EGL14.eglQuerySurface(display, previewSurface, EGL14.EGL_WIDTH, size, 0)
+        EGL14.eglQuerySurface(display, previewSurface, EGL14.EGL_HEIGHT, size, 1)
+        val sx = Math.hypot((frameMatrix[0] * inW).toDouble(), (frameMatrix[1] * inH).toDouble())
+        val sy = Math.hypot((frameMatrix[4] * inW).toDouble(), (frameMatrix[5] * inH).toDouble())
+        Log.i("Iris", "frame buffer=${bufW}x$bufH cameraTransform=${orientation.cameraTransformApplied} rotation=${orientation.rotationDegrees} " +
+            "display=${orientation.displayRotationDegrees} tex2x2=[${texMatrix[0]} ${texMatrix[4]}; ${texMatrix[1]} ${texMatrix[5]}] quarter=$quarter " +
+            "viewfinder=${size[0]}x${size[1]} crop=${sx.toInt()}x${sy.toInt()} of ${inW}x$inH")
     }
 
     private fun shadeToFilm(timestamp: Long) {
