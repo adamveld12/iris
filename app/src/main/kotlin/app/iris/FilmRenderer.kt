@@ -5,6 +5,7 @@ import android.opengl.EGL14
 import android.opengl.EGLConfig
 import android.opengl.EGLContext
 import android.opengl.EGLDisplay
+import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
@@ -65,6 +66,10 @@ class FilmRenderer {
     private var lutSize = 0
     private val texMatrix = FloatArray(16)
     private val rotMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+    private var config: EGLConfig? = null
+    private var encSurface: EGLSurface = EGL14.EGL_NO_SURFACE
+    private var encStartNanos = -1L
+    private var lastSlot = -1L
     private var width = 0
     private var height = 0
 
@@ -80,6 +85,7 @@ class FilmRenderer {
                 EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8, 0x3142, 1, EGL14.EGL_NONE
             ), 0, config, 0, 1, IntArray(1), 0
         )
+        this.config = config[0]
         context = EGL14.eglCreateContext(
             display, config[0], EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0
         )
@@ -129,13 +135,42 @@ class FilmRenderer {
         thread.quitSafely()
     }
 
+    fun startEncoding(surface: Surface) = handler.post {
+        encSurface = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
+        encStartNanos = -1L
+        lastSlot = -1L
+    }
+
+    /** Stops feeding the encoder; [onDone] runs on the GL thread once no more frames will be submitted. */
+    fun stopEncoding(onDone: () -> Unit) = handler.post {
+        EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
+        EGL14.eglDestroySurface(display, encSurface)
+        encSurface = EGL14.EGL_NO_SURFACE
+        onDone()
+    }
+
     private fun draw() {
         val st = cameraTexture ?: return
         st.updateTexImage()
         if (lutSize == 0) return
         st.getTransformMatrix(texMatrix)
-        EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
-        GLES30.glViewport(0, 0, width, height)
+        if (encSurface != EGL14.EGL_NO_SURFACE) {
+            if (encStartNanos < 0) encStartNanos = st.timestamp
+            val slot = frameSlot(st.timestamp - encStartNanos)
+            if (slot > lastSlot) {
+                lastSlot = slot
+                drawTo(encSurface, VIDEO_W, VIDEO_H, st.timestamp)
+                EGLExt.eglPresentationTimeANDROID(display, encSurface, slot * FRAME_NANOS)
+                EGL14.eglSwapBuffers(display, encSurface)
+            }
+        }
+        drawTo(previewSurface, width, height, st.timestamp)
+        EGL14.eglSwapBuffers(display, previewSurface)
+    }
+
+    private fun drawTo(surface: EGLSurface, w: Int, h: Int, timestamp: Long) {
+        EGL14.eglMakeCurrent(display, surface, surface, context)
+        GLES30.glViewport(0, 0, w, h)
         GLES30.glUseProgram(program)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
@@ -144,11 +179,10 @@ class FilmRenderer {
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uCam"), 0)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLut"), 1)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLutSize"), lutSize.toFloat())
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTime"), (st.timestamp / 1e9 % 1000).toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTime"), (timestamp / 1e9 % 1000).toFloat())
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uRot"), 1, false, rotMatrix, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
-        EGL14.eglSwapBuffers(display, previewSurface)
     }
 
     private fun buildProgram(): Int {
