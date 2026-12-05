@@ -141,7 +141,7 @@ Real motion blur comes from the hardware, like a film camera: fixed shutter, aut
 ## 6. Technical Design
 | Area | Choice |
 |---|---|
-| Language / UI | Kotlin, Jetpack Compose + Material 3 |
+| Language / UI | Kotlin, Jetpack Compose on the in-house `:designsystem` module (Iris tokens, Doto dot-matrix numerals) |
 | Camera | CameraX (preview stream into a GPU texture); manual exposure (fixed film shutter, Iris's own auto exposure), white balance, and manual focus via Camera2 interop |
 | Rendering | OpenGL ES 3.0; one shader pipeline drives both the viewfinder and the encoder. While recording, a frame is shaded once into a 960×720 texture and copied to the encoder and viewfinder surfaces (blit); with the split-image focus aid on, the encoder and viewfinder are shaded separately because only the viewfinder shows the aid |
 | Linear capture | ISP edge enhancement is off and noise reduction minimal (or off). Where the camera supports `TONEMAP_MODE_CONTRAST_CURVE`, it applies a log curve (`ln(1+64x)/ln(65)`) so 8-bit capture keeps shadow detail; the first shader pass decodes the frame to scene-linear light (otherwise it decodes the camera's normal output with gamma 2.2) into a half-float low-res texture. The rest of the shader and the meter re-encode to display values (gamma 2.2) on sampling, so the look is unchanged. Without half-float render targets the low-res texture holds display-encoded 8-bit values |
