@@ -12,7 +12,8 @@ data class State(val stocks: List<String> = emptyList(), val stock: String = sto
     val zoom: Float = 0f,
     val zoomDir: Int = 0,
     val manualFocus: Boolean = false,
-    val focus: Float = 1f
+    val focus: Float = 1f,
+    val filter85: Boolean = true
 )
 
 /** Power zoom speed in linear-zoom units per second. */
@@ -33,6 +34,7 @@ sealed interface Event {
     data class ManualFocus(val supported: Boolean) : Event
     /** Focus position from 0 (near) to 1 (infinity). */
     data class Focus(val position: Float) : Event
+    data class Filter85(val on: Boolean) : Event
     data class SelectStock(val stock: String) : Event
 }
 
@@ -49,6 +51,7 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.ZoomTick -> state.copy(zoom = (state.zoom + state.zoomDir * ZOOM_PER_SECOND * event.seconds).coerceIn(0f, 1f))
     is Event.ManualFocus -> state.copy(manualFocus = event.supported)
     is Event.Focus -> state.copy(focus = event.position)
+    is Event.Filter85 -> state.copy(filter85 = event.on)
     is Event.SelectStock -> state.copy(stock = event.stock)
 }
 
