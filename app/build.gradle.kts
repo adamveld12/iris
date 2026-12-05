@@ -8,11 +8,42 @@ android {
     namespace = "app.iris"
     compileSdk = 35
     defaultConfig {
-        applicationId = "app.iris"
+        applicationId = "com.vdhsn.iris"
         minSdk = 29
         targetSdk = 35
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("versionName") as String?) ?: "0.1"
+    }
+    signingConfigs {
+        System.getenv("IRIS_DEBUG_KEYSTORE_FILE")?.let { keystore ->
+            getByName("debug") {
+                storeFile = file(keystore)
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+        System.getenv("IRIS_KEYSTORE_FILE")?.let { keystore ->
+            create("release") {
+                storeFile = file(keystore)
+                storePassword = System.getenv("IRIS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("IRIS_KEY_ALIAS")
+                keyPassword = System.getenv("IRIS_KEY_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            manifestPlaceholders["appLabel"] = "Iris debug"
+        }
+        release {
+            manifestPlaceholders["appLabel"] = "Iris"
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
     sourceSets["main"].assets.srcDir("../assets")
     androidResources { ignoreAssetsPattern = "params" }
