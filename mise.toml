@@ -21,7 +21,7 @@ if [ ! -x "$sdkmanager" ]; then
   mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
 fi
 yes | "$sdkmanager" --licenses >/dev/null || true
-"$sdkmanager" "platform-tools" "platforms;android-35" "build-tools;34.0.0"
+"$sdkmanager" "platform-tools" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
 grep -qs '^sdk.dir=' local.properties || echo "sdk.dir=$ANDROID_HOME" >> local.properties
 '''
 
@@ -42,8 +42,8 @@ description = "Run Android lint on the debug variant"
 run = "./gradlew :app:lintDebug"
 
 [tasks.check]
-description = "Per-commit check (mirrors CI): debug build and workflow lint"
-depends = ["lint:ci"]
+description = "Per-commit check: workflow lint, Android lint and debug build"
+depends = ["lint:ci", "lint"]
 run = "./gradlew assembleDebug"
 
 [tasks.install]
