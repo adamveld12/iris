@@ -58,10 +58,12 @@ Each stock is a fixed, in-house `.cube` 3D LUT (33³) in `assets/luts/`, with de
 |---|---|
 | Vision3 50D | Clean, fine, daylight-balanced |
 | Vision3 200T | Everyday, tungsten-balanced |
-| Vision3 500T | Low light, more grain, cinematic night look |
+| Vision3 500T | Low light, more grain, cinematic night look. Tuned to real daylight Super 8 scans (`@2`): muted saturation, cool-neutral with cyan/blue-grey lifted shadows, greens pulled toward olive/teal, low contrast, soft creamy highlight roll-off |
 | Ektachrome 100D | Punchy reversal (slide) color |
 | Tri-X | Black & white, contrasty |
 | Kodachrome-inspired | Classic 60s–70s home-movie color |
+
+Stocks also differ in how dirt shows: Vision3 stocks are negative film, so dust, scratches and hairs on the film print **white**; the reversal stocks (Ektachrome, Kodachrome-inspired, Tri-X) show them **dark**. Monochrome stocks (Tri-X) bloom white; colour stocks bloom orange-red.
 
 ### 4.3 Effects
 Applied every frame, in this order:
@@ -81,8 +83,8 @@ Applied every frame, in this order:
 | Colour fringing | Red and blue sampled with tiny opposite offsets, growing toward the edges |
 | Light leaks | Occasional orange/red flashes; random timing; generated procedurally in the shader |
 | Dust & scratches | Generated procedurally in the shader; no texture assets. Scratches: ~1 px, slightly wobbly, partial height, low opacity, persisting 6–20 frames with slow drift. Dust: per-frame, mostly dark irregular specks, occasional short hairs |
-| Hair in the gate | Occasionally (about every other 30 s window) a thin curly hair, light or dark, sits near a frame edge. Unlike per-frame dust it stays put for 5–20 s, then disappears. Shown whether or not the Gate overlay is on; its strength scales with the format's dust |
-| Film gate overlay | Optional "Gate" toggle next to the format buttons (off by default, disabled while recording, either format): dark film border, rounded frame window, a sprocket hole with a warm glowing rim, and slivers of the neighbouring frames. Burned into the recording. The gate moves with the gate weave (it is attached to the image), its edges are soft and slightly irregular (low-frequency noise on the edge distance), the image spills faintly past the edge, and the whole gate has a small tilt (about 0.3 degrees, the direction chosen per session) |
+| Hair in the gate | Occasionally (about every other 30 s window) a thin curly hair, light or dark, sits near a frame edge. Unlike per-frame dust it stays put for 5–20 s, then disappears. On negative stocks it is white, 2-3 px thick, with a long looping curl; on reversal stocks a thinner, shorter dark one. Shown whether or not the Gate overlay is on; its strength scales with the format's dust |
+| Film gate overlay | Optional "Gate" toggle next to the format buttons (off by default, disabled while recording, either format): dark film border, rounded frame window, a sprocket hole with a warm glowing rim, and slivers of the neighbouring frames above and below, separated by thin dark frame lines with rough edges. The black border has ragged edges with dark notches and clumps concentrated in the four corners; the left edge is straight with the sprocket hole vertically centred, black inside with a glowing orange rim that bleeds slightly onto the border; the right edge is slightly curved with a light falloff. Burned into the recording. The gate moves with the gate weave (it is attached to the image), its edges are soft and slightly irregular (low-frequency noise on the edge distance), the image spills faintly past the edge, and the whole gate has a small tilt (about 0.3 degrees, the direction chosen per session) |
 | Moving grain | New pattern each frame, size scaled by format; clumpy value noise at grain scale, slightly coloured per channel, strongest in midtones and shadows |
 
 ### 4.4 Stock edits

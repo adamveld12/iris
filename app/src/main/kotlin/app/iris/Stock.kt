@@ -17,3 +17,9 @@ private val STOCKS = mapOf(
 
 /** Facts about a stock from its versioned id such as `vision3_500t@1`; unknown stocks count as ISO 100. */
 fun stockInfo(id: String): StockInfo = STOCKS[id.substringBefore('@')] ?: StockInfo(100)
+
+private fun stockVersion(id: String) = id.substringAfter('@', "0").toIntOrNull() ?: 0
+
+/** The latest version of each stock from the versioned ids (`vision3_500t@1`, `vision3_500t@2`, ...), sorted by id. */
+fun latestStocks(ids: List<String>): List<String> =
+    ids.groupBy { it.substringBefore('@') }.values.map { versions -> versions.maxBy(::stockVersion) }.sorted()
