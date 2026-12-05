@@ -60,7 +60,7 @@ precision highp float;
 uniform sampler2D uLow;
 uniform highp sampler3D uLut;
 uniform vec2 uLowSize;
-"""+ENCODE+"""uniform vec2 uWeave;
+"""+ENCODE+LOG_EXPOSURE+"""uniform vec2 uWeave;
 uniform float uLutSize;
 uniform sampler2D uGrain;
 uniform vec3 uGrainK;
@@ -212,8 +212,7 @@ void main() {
     vec2 gq = vP * vec2(960.0, 720.0) / uGrainK.x;
     vec3 g = (texture(uGrain, mat2(uGrainFx.z, uGrainFx.w, -uGrainFx.w, uGrainFx.z) * gq + uGrainFx.xy).rgb * 255.0 - 128.0) / 40.0;
     c *= exp2(uGrainK.y * (1.0 - smoothstep(1.5, 3.0, gs)) * (uGrainK.z > 0.5 ? g.ggg : g));
-    c = pow(max(c, 0.0), vec3(1.0 / 2.2));
-    c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
+    c = texture(uLut, logExposure(c) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
     c = fade(c, uFade);
     float px = max(fwidth(vP.y), 1e-4);
     for (int k = 0; k < 3; k++) { // vertical scratches, about 1px wide, wobbling and partial height
