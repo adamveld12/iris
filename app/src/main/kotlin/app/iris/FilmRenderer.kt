@@ -15,74 +15,9 @@ import android.util.Log
 import android.view.Surface
 import androidx.camera.core.SurfaceRequest
 
-private const val VERTEX = """#version 300 es
-uniform mat4 uTex;
-uniform mat4 uFrame;
-uniform vec2 uWeave;
-out vec2 vUv;
-out vec2 vP;
-const vec2 P[4] = vec2[](vec2(-1,-1), vec2(1,-1), vec2(-1,1), vec2(1,1));
-void main() {
-    vec2 p = P[gl_VertexID];
-    vP = p * 0.5 + 0.5;
-    gl_Position = vec4(p, 0, 1);
-    vUv = (uTex * uFrame * vec4(vP + uWeave, 0, 1)).xy;
-}"""
-
-private const val FRAGMENT = """#version 300 es
-#extension GL_OES_EGL_image_external_essl3 : require
-precision highp float;
-uniform samplerExternalOES uCam;
-uniform highp sampler3D uLut;
-uniform float uLutSize;
-uniform float uTime;
-uniform float uGrainSize;
-uniform float uGrainStrength;
-uniform float uSoft;
-uniform float uVig;
-uniform float uFlicker;
-uniform float uHal;
-uniform vec4 uLeak;
-uniform float uDust;
-uniform float uDustSeed;
-in vec2 vUv;
-in vec2 vP;
-out vec4 o;
-float hash(vec2 p) {
-    vec3 q = fract(vec3(p.xyx) * 0.1031);
-    q += dot(q, q.yzx + 33.33);
-    return fract((q.x + q.y) * q.z);
-}
-void main() {
-    vec2 o1 = vec2(uSoft * 0.002);
-    vec3 c = texture(uCam, vUv).rgb * 0.4
-        + (texture(uCam, vUv + o1).rgb + texture(uCam, vUv - o1).rgb
-        + texture(uCam, vUv + vec2(o1.x, -o1.y)).rgb + texture(uCam, vUv + vec2(-o1.x, o1.y)).rgb) * 0.15;
-    vec2 h = vec2(0.012, 0.016);
-    vec3 glow = max(texture(uCam, vUv + h).rgb - 0.7, 0.0) + max(texture(uCam, vUv - h).rgb - 0.7, 0.0)
-        + max(texture(uCam, vUv + vec2(h.x, -h.y)).rgb - 0.7, 0.0) + max(texture(uCam, vUv + vec2(-h.x, h.y)).rgb - 0.7, 0.0);
-    c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
-    c += dot(glow, vec3(0.333)) * 0.4 * uHal * vec3(1.0, 0.3, 0.08);
-    vec2 d = vP - 0.5;
-    c *= (1.0 - uVig * smoothstep(0.35, 0.8, length(d))) * uFlicker;
-    float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
-    c += mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z;
-    vec2 cell = floor(vP * vec2(24.0, 18.0));
-    vec2 cp = fract(vP * vec2(24.0, 18.0));
-    float dh = hash(cell + uDustSeed);
-    vec2 spot = 0.25 + 0.5 * vec2(hash(cell + uDustSeed + 7.0), hash(cell + uDustSeed + 13.0));
-    float speck = step(dh, 0.012 * uDust) * (1.0 - smoothstep(0.04, 0.1, length((cp - spot) * vec2(1.0, 1.33))));
-    c = mix(c, vec3(step(0.5, hash(cell + uDustSeed + 19.0))), speck * 0.7);
-    for (int k = 0; k < 2; k++) {
-        float sx = hash(vec2(float(k), uDustSeed));
-        float sy = hash(vec2(float(k) + 5.0, uDustSeed));
-        float on = step(hash(vec2(float(k) + 9.0, uDustSeed)), 0.25 * uDust) * step(vP.y, sy + 0.5) * step(sy - 0.3, vP.y);
-        c += on * 0.35 * (1.0 - smoothstep(0.0005, 0.0015, abs(vP.x - sx)));
-    }
-    float g = hash(gl_FragCoord.xy / uGrainSize + uTime * 61.0) - 0.5;
-    c += g * uGrainStrength * (1.0 - abs(dot(c, vec3(0.333)) - 0.5));
-    o = vec4(c, 1.0);
-}"""
+/** Film resolution before [Format.resDiv]; the camera image is rendered at this size divided by it. */
+private const val FILM_W = 960f
+private const val FILM_H = 720f
 
 /** Camera orientation inputs that decide the frame rotation. */
 data class FrameOrientation(val cameraTransformApplied: Boolean, val rotationDegrees: Int, val displayRotationDegrees: Int)
@@ -129,8 +64,13 @@ class FilmRenderer {
     private var previewSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var cameraTexture: SurfaceTexture? = null
     private var program = 0
+    private var lowProgram = 0
     private var oesTex = 0
     private var lutTex = 0
+    private var lowTex = 0
+    private var lowFbo = 0
+    private var lowW = 0
+    private var lowH = 0
     private var lutSize = 0
     private val texMatrix = FloatArray(16)
     private val frameMatrix = FloatArray(16)
@@ -163,10 +103,13 @@ class FilmRenderer {
         previewSurface = EGL14.eglCreateWindowSurface(display, config[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
         EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
 
-        program = buildProgram()
-        val t = IntArray(2)
-        GLES30.glGenTextures(2, t, 0)
-        oesTex = t[0]; lutTex = t[1]
+        program = buildProgram(VERTEX, FRAGMENT)
+        lowProgram = buildProgram(VERTEX_LOW, FRAGMENT_LOW)
+        val t = IntArray(3)
+        GLES30.glGenTextures(3, t, 0)
+        oesTex = t[0]; lutTex = t[1]; lowTex = t[2]
+        GLES30.glGenFramebuffers(1, t, 0)
+        lowFbo = t[0]
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -238,6 +181,8 @@ class FilmRenderer {
             if (BuildConfig.DEBUG) Log.d("IrisRotation", "$orientation turn=${frameTurn(orientation)}")
         }
         frameTransform(bufW, bufH, orientation, frameMatrix)
+        EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
+        renderLow()
         if (encSurface != EGL14.EGL_NO_SURFACE) {
             if (encStartNanos < 0) encStartNanos = st.timestamp
             val slot = frameSlot(st.timestamp - encStartNanos, format.fps)
@@ -252,6 +197,36 @@ class FilmRenderer {
         EGL14.eglSwapBuffers(display, previewSurface)
     }
 
+    /** Renders the camera image into the low-res film texture (and its mips) shared by the preview and encoder passes. */
+    private fun renderLow() {
+        val w = (FILM_W / format.resDiv).toInt()
+        val h = (FILM_H / format.resDiv).toInt()
+        if (w != lowW || h != lowH) {
+            lowW = w; lowH = h
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lowFbo)
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, lowTex, 0)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, lowFbo)
+        GLES30.glViewport(0, 0, w, h)
+        GLES30.glUseProgram(lowProgram)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(lowProgram, "uCam"), 0)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(lowProgram, "uLowSize"), w.toFloat(), h.toFloat())
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(lowProgram, "uTex"), 1, false, texMatrix, 0)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(lowProgram, "uFrame"), 1, false, frameMatrix, 0)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+    }
+
     private fun drawTo(surface: EGLSurface, timestamp: Long) {
         EGL14.eglMakeCurrent(display, surface, surface, context)
         val size = IntArray(2)
@@ -260,16 +235,16 @@ class FilmRenderer {
         GLES30.glViewport(0, 0, size[0], size[1])
         GLES30.glUseProgram(program)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
-        GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
-        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uCam"), 0)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLow"), 0)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLut"), 1)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uLowSize"), lowW.toFloat(), lowH.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLutSize"), lutSize.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTime"), (timestamp / 1e9 % 1000).toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainSize"), format.grainSize)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainStrength"), format.grainStrength)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSoft"), format.softness)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVig"), format.vignette)
         val fx = frameFx(format, (timestamp * format.fps / 1_000_000_000L).toInt(), seed)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uWeave"), fx.weaveX, fx.weaveY)
@@ -278,12 +253,10 @@ class FilmRenderer {
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDust"), format.dust)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDustSeed"), fx.dustSeed)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uFrame"), 1, false, frameMatrix, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
-    private fun buildProgram(): Int {
+    private fun buildProgram(vertex: String, fragment: String): Int {
         fun shader(type: Int, src: String) = GLES30.glCreateShader(type).also {
             GLES30.glShaderSource(it, src)
             GLES30.glCompileShader(it)
@@ -292,8 +265,8 @@ class FilmRenderer {
             }
         }
         return GLES30.glCreateProgram().also {
-            GLES30.glAttachShader(it, shader(GLES30.GL_VERTEX_SHADER, VERTEX))
-            GLES30.glAttachShader(it, shader(GLES30.GL_FRAGMENT_SHADER, FRAGMENT))
+            GLES30.glAttachShader(it, shader(GLES30.GL_VERTEX_SHADER, vertex))
+            GLES30.glAttachShader(it, shader(GLES30.GL_FRAGMENT_SHADER, fragment))
             GLES30.glLinkProgram(it)
         }
     }
