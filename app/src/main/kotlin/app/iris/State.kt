@@ -4,7 +4,9 @@ data class State(val stocks: List<String> = emptyList(), val stock: String = sto
     val micGranted: Boolean = false,
     val recording: Boolean = false,
     val format: Format = MM_16,
-    val gate: Boolean = false
+    val gate: Boolean = false,
+    val aeLock: Boolean = false,
+    val backlight: Boolean = false
 )
 
 sealed interface Event {
@@ -12,6 +14,8 @@ sealed interface Event {
     data class Recording(val on: Boolean) : Event
     data class SelectFormat(val format: Format) : Event
     data class Gate(val on: Boolean) : Event
+    data class AeLock(val on: Boolean) : Event
+    data class Backlight(val on: Boolean) : Event
     data class SelectStock(val stock: String) : Event
 }
 
@@ -20,5 +24,10 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.Recording -> state.copy(recording = event.on)
     is Event.SelectFormat -> state.copy(format = event.format)
     is Event.Gate -> state.copy(gate = event.on)
+    is Event.AeLock -> state.copy(aeLock = event.on)
+    is Event.Backlight -> state.copy(backlight = event.on)
     is Event.SelectStock -> state.copy(stock = event.stock)
 }
+
+/** Exposure needle position in EV: the compensation the camera is metering with (backlight is +1 EV). */
+fun needleEv(state: State): Float = if (state.backlight) 1f else 0f
