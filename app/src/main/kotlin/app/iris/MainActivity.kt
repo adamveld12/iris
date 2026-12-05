@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Bundle
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
@@ -31,21 +33,23 @@ class MainActivity : ComponentActivity() {
     private fun send(e: Event) { state = reduce(state, e) }
     private fun loadLut() = parseCube(assets.open("luts/${state.stock}.cube").bufferedReader().readText())
 
+    private val recorder by lazy { ClipRecorder(cacheDir, MediaStoreClipStore(contentResolver)) }
     private val camera: CameraSource by lazy { CameraXSource(this) }
-    private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
-        send(Event.CameraPermission(it))
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        send(Event.Permissions(it[Manifest.permission.CAMERA] == true, it[Manifest.permission.RECORD_AUDIO] == true))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         state = State(assets.list("luts")!!.filter { it.endsWith(".cube") }.map { it.removeSuffix(".cube") }.sorted())
-        permission.launch(Manifest.permission.CAMERA)
+        permission.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
         setContent {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 when (state.cameraGranted) {
                     true -> {
                         Viewfinder()
                         StockPicker()
+                        RecordButton()
                     }
                     false -> Text("Camera permission is required to use Iris.")
                     null -> Unit
@@ -69,6 +73,29 @@ class MainActivity : ComponentActivity() {
                 label = { Text(stock) }
             )
         }
+    }
+
+    @Composable
+    private fun BoxScope.RecordButton() = Button(
+        onClick = { if (state.recording) stopRecording() else startRecording() },
+        modifier = Modifier.align(Alignment.CenterEnd).padding(16.dp)
+    ) { Text(if (state.recording) "Stop" else "Record") }
+
+    private fun startRecording() {
+        recorder.start(renderer ?: return, state.micGranted)
+        send(Event.Recording(true))
+    }
+
+    private fun stopRecording() {
+        send(Event.Recording(false))
+        recorder.stop { saved ->
+            runOnUiThread { Toast.makeText(this, if (saved) "Saved to Movies/Iris" else "Nothing recorded", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    override fun onPause() {
+        if (state.recording) stopRecording()
+        super.onPause()
     }
 
     @Composable
