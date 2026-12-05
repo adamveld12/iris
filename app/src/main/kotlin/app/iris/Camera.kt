@@ -39,7 +39,9 @@ interface CameraSource {
     fun setLinearZoom(zoom: Float)
     /** Limits for manual exposure, or null when the sensor cannot be controlled manually (CameraX auto exposure stays on); valid once bound. */
     val exposureLimits: ExposureLimits?
-    /** Manual sensor: automatic exposure off, fixed 30 fps, this ISO and exposure time. */
+    /** Runs the camera at the film [fps] (capture frame rate and longest exposure); call again when the format changes, then re-read [exposureLimits]. */
+    fun setFrameRate(fps: Int)
+    /** Manual sensor: automatic exposure off, the frame rate from [setFrameRate], this ISO and exposure time. */
     fun setExposure(exposure: Exposure)
     /** Whether the lens focus distance can be set; valid once bound. */
     val manualFocus: Boolean
@@ -55,13 +57,23 @@ class CameraXSource(private val context: Context) : CameraSource {
     private var provider: ProcessCameraProvider? = null
     private var preview: Preview? = null
     private var camera: Camera? = null
+    private var info: Camera2CameraInfo? = null
+    private var fps = 30
     private var minDiopters = 0f
 
     override val manualFocus get() = minDiopters > 0f
     override var logEncoded = false
         private set
-    override var exposureLimits: ExposureLimits? = null
-        private set
+    override val exposureLimits get() = info?.let {
+        exposureLimits(
+            it.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+                ?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true,
+            it.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE),
+            it.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),
+            it.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES),
+            fps
+        )
+    }
 
     override fun bind(owner: LifecycleOwner, onRequest: (SurfaceRequest) -> Unit, onBound: () -> Unit) {
         val future = ProcessCameraProvider.getInstance(context)
@@ -78,15 +90,8 @@ class CameraXSource(private val context: Context) : CameraSource {
             preview.setSurfaceProvider(ContextCompat.getMainExecutor(context), onRequest)
             p.unbindAll()
             camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
-            val info = Camera2CameraInfo.from(camera!!.cameraInfo)
+            val info = Camera2CameraInfo.from(camera!!.cameraInfo).also { this.info = it }
             minDiopters = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
-            exposureLimits = exposureLimits(
-                info.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
-                    ?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true,
-                info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE),
-                info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),
-                info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)
-            )
             val points = (info.getCameraCharacteristic(CameraCharacteristics.TONEMAP_MAX_CURVE_POINTS) ?: 0).coerceAtMost(64)
             logEncoded = points >= 2 && info.supports(CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES, CameraMetadata.TONEMAP_MODE_CONTRAST_CURVE)
             // Scene-linear capture: no ISP sharpening or noise reduction, and a log tone curve when the camera honours one.
@@ -122,10 +127,17 @@ class CameraXSource(private val context: Context) : CameraSource {
 
     private fun <T : Any> option(key: CaptureRequest.Key<T>, value: T) = options(mapOf(key to value))
 
+    private fun fpsRange() = fpsRange(info?.getCameraCharacteristic(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES), fps)
+
+    override fun setFrameRate(fps: Int) {
+        this.fps = fps
+        if (info != null && exposureLimits == null) option(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, fpsRange())
+    }
+
     override fun setExposure(exposure: Exposure) = options(mapOf(
         CaptureRequest.CONTROL_AE_MODE to CaptureRequest.CONTROL_AE_MODE_OFF,
-        CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE to Range(30, 30),
-        CaptureRequest.SENSOR_FRAME_DURATION to FRAME_NANOS,
+        CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE to fpsRange(),
+        CaptureRequest.SENSOR_FRAME_DURATION to frameNanos(fps),
         CaptureRequest.SENSOR_SENSITIVITY to exposure.iso,
         CaptureRequest.SENSOR_EXPOSURE_TIME to exposure.nanos
     ))
