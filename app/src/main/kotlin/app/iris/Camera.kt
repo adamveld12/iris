@@ -51,6 +51,8 @@ interface CameraSource {
     val logEncoded: Boolean
     /** Switches autofocus off and focuses at [position]: 0 near to 1 infinity. */
     fun setFocus(position: Float)
+    /** Switches back to continuous autofocus. */
+    fun setAutoFocus()
 }
 
 /** Back camera, 4:3 preview delivered as a [SurfaceRequest]. */
@@ -170,6 +172,8 @@ class CameraXSource(private val context: Context) : CameraSource {
         option(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
         option(CaptureRequest.LENS_FOCUS_DISTANCE, focusDiopters(position, minDiopters))
     }
+
+    override fun setAutoFocus() = option(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
 
     override fun unbind() {
         provider?.unbindAll()
