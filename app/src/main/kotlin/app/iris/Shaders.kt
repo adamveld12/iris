@@ -42,7 +42,6 @@ uniform highp sampler3D uLut;
 uniform vec2 uLowSize;
 uniform vec2 uWeave;
 uniform float uLutSize;
-uniform float uTime;
 uniform float uGrainSize;
 uniform float uGrainStrength;
 uniform float uVig;
@@ -58,6 +57,17 @@ float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
     q += dot(q, q.yzx + 33.33);
     return fract((q.x + q.y) * q.z);
+}
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// Signed distance to a rounded box of half-size b and corner radius r.
+float sdBox(vec2 p, vec2 b, float r) {
+    vec2 q = abs(p) - b + r;
+    return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
 // Upsample the low-res film image with a small tent so its pixels do not show as blocks.
 vec3 film(vec2 p) {
@@ -77,7 +87,9 @@ void main() {
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
     c += glow * 0.6 * uHal * vec3(1.0, 0.32, 0.08);
     vec2 d = vP - 0.5;
-    c *= (1.0 - uVig * smoothstep(0.35, 0.8, length(d))) * uFlicker;
+    // Vignette follows the 4:3 frame: rounded-rect falloff, centred slightly off so the corners are uneven.
+    float vig = smoothstep(-0.35, 0.12, sdBox((d - vec2(0.03, -0.02)) * vec2(1.3333, 1.0), vec2(0.6667, 0.5), 0.12));
+    c *= (1.0 - uVig * 0.75 * vig) * uFlicker;
     float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
     c += mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z;
     float px = max(fwidth(vP.y), 1e-4);
@@ -112,7 +124,11 @@ void main() {
         float hair = on * step(0.0, u) * step(u, len) * (1.0 - smoothstep(px * 0.4, px * 1.2, abs(v)));
         c = mix(c, vec3(0.0), hair * 0.75);
     }
-    float g = hash(gl_FragCoord.xy / uGrainSize + uTime * 61.0) - 0.5;
-    c += g * uGrainStrength * (1.0 - abs(dot(c, vec3(0.333)) - 0.5));
+    // Grain: clumpy value noise at grain scale, partly independent per channel, weaker in highlights.
+    vec2 gp = vP * vec2(960.0, 720.0) / uGrainSize + vec2(hash(vec2(uDustSeed, 1.0)), hash(vec2(uDustSeed, 2.0))) * 100.0;
+    float gl = vnoise(gp) * 0.65 + vnoise(gp * 2.1 + 9.0) * 0.35;
+    vec3 gc = vec3(vnoise(gp + 17.0), vnoise(gp + 31.0), vnoise(gp + 53.0)) * 0.65 + vec3(vnoise(gp * 2.1 + 11.0), vnoise(gp * 2.1 + 23.0), vnoise(gp * 2.1 + 41.0)) * 0.35;
+    vec3 g = (mix(vec3(gl), gc, 0.4) - 0.5) * 1.7;
+    c += g * uGrainStrength * (1.0 - 0.8 * smoothstep(0.5, 1.0, dot(c, vec3(0.299, 0.587, 0.114))));
     o = vec4(c, 1.0);
 }"""
