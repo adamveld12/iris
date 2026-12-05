@@ -13,7 +13,10 @@ data class State(val stocks: List<String> = emptyList(), val stock: String = sto
     val zoomDir: Int = 0,
     val manualFocus: Boolean = false,
     val focus: Float = 1f,
-    val filter85: Boolean = true
+    val filter85: Boolean = true,
+    /** Sensor limits for manual exposure; null while unknown or when the device has no manual sensor. */
+    val limits: ExposureLimits? = null,
+    val exposure: Exposure = Exposure(100, 25_000_000L)
 )
 
 /** Power zoom speed in linear-zoom units per second. */
@@ -36,6 +39,10 @@ sealed interface Event {
     data class Focus(val position: Float) : Event
     data class Filter85(val on: Boolean) : Event
     data class SelectStock(val stock: String) : Event
+    /** Sensor limits once the camera is bound; null when it cannot be exposed manually. */
+    data class Sensor(val limits: ExposureLimits?) : Event
+    /** Centre-weighted luminance of the camera image, 0..1. */
+    data class Meter(val luma: Float) : Event
 }
 
 fun reduce(state: State, event: Event): State = when (event) {
@@ -53,7 +60,11 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.Focus -> state.copy(focus = event.position)
     is Event.Filter85 -> state.copy(filter85 = event.on)
     is Event.SelectStock -> state.copy(stock = event.stock)
+    is Event.Sensor -> state.copy(limits = event.limits, exposure = event.limits?.let { Exposure(it.minIso, shutterNanos(state.format).coerceIn(it.minNanos, it.maxNanos)) } ?: state.exposure)
+    is Event.Meter -> state.limits?.let {
+        state.copy(exposure = nextExposure(state.exposure, event.luma, compensationEv(state), state.aeLock, it, shutterNanos(state.format)))
+    } ?: state
 }
 
-/** Exposure needle position in EV: the compensation the camera is metering with (backlight is +1 EV). */
-fun needleEv(state: State): Float = if (state.backlight) 1f else 0f
+/** Exposure compensation in EV the camera is metering with (backlight is +1 EV). */
+fun compensationEv(state: State): Float = if (state.backlight) 1f else 0f
