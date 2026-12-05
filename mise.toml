@@ -1,0 +1,56 @@
+[tools]
+java = "temurin-17"
+actionlint = "1.7.7"
+
+[env]
+ANDROID_HOME = "{{ get_env(name='ANDROID_HOME', default=env.HOME ~ '/.android-sdk') }}"
+_.path = ["{{ get_env(name='ANDROID_HOME', default=env.HOME ~ '/.android-sdk') }}/platform-tools"]
+
+[tasks."setup:sdk"]
+description = "Install the pinned Android SDK into $ANDROID_HOME (idempotent)"
+shell = "bash -c"
+run = '''
+set -euo pipefail
+case "$(uname -s)" in Darwin) os=mac ;; *) os=linux ;; esac
+sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+if [ ! -x "$sdkmanager" ]; then
+  zip="$(mktemp -d)/cmdline-tools.zip"
+  curl -fsSL -o "$zip" "https://dl.google.com/android/repository/commandlinetools-${os}-14742923_latest.zip"
+  mkdir -p "$ANDROID_HOME/cmdline-tools"
+  unzip -q "$zip" -d "$ANDROID_HOME/cmdline-tools"
+  mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+fi
+yes | "$sdkmanager" --licenses >/dev/null || true
+"$sdkmanager" "platform-tools" "platforms;android-35" "build-tools;34.0.0"
+grep -qs '^sdk.dir=' local.properties || echo "sdk.dir=$ANDROID_HOME" >> local.properties
+'''
+
+[tasks.setup]
+description = "Prepare a fresh checkout for building"
+depends = ["setup:sdk"]
+
+[tasks.build]
+description = "Build the debug APK"
+run = "./gradlew assembleDebug"
+
+[tasks."lint:ci"]
+description = "Lint the GitHub workflows"
+run = "actionlint"
+
+[tasks.lint]
+description = "Run Android lint on the debug variant"
+run = "./gradlew :app:lintDebug"
+
+[tasks.check]
+description = "Per-commit check (mirrors CI): debug build and workflow lint"
+depends = ["lint:ci"]
+run = "./gradlew assembleDebug"
+
+[tasks.install]
+description = "Install the debug APK on the connected device"
+depends = ["build"]
+run = "adb install -r app/build/outputs/apk/debug/app-debug.apk"
+
+[tasks.clean]
+description = "Remove build outputs"
+run = "./gradlew clean"
