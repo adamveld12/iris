@@ -6,11 +6,11 @@ plugins {
 
 android {
     namespace = "app.iris"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.vdhsn.iris"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("versionName") as String?) ?: "0.1"
     }
