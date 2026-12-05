@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
@@ -21,24 +22,25 @@ import app.iris.designsystem.preview.PreviewBackdrop
 import app.iris.designsystem.theme.Iris
 import com.airbnb.android.showkase.annotation.ShowkaseComposable
 
-/** Two or more options in one outlined pill; the selected one is red. */
+/** Two or more options in one outlined pill; the selected one is red. Dimmed and inert while not [enabled]. */
 @Composable
 fun ISegmented(
     options: List<String>,
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
 ) {
     val shape = Iris.shapes.pill
     Row(
-        modifier.height(Iris.sizes.touchTarget).border(Iris.sizes.strokeWidth, Iris.colors.outline, shape).padding(Iris.spacing.xs),
+        modifier.alpha(if (enabled) 1f else Iris.colors.disabledAlpha).height(Iris.sizes.touchTarget).border(Iris.sizes.strokeWidth, Iris.colors.outline, shape).padding(Iris.spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Iris.spacing.xs),
     ) {
         options.forEachIndexed { index, option ->
             val selected = index == selectedIndex
             Box(
                 Modifier.fillMaxHeight().clip(shape).background(if (selected) Iris.colors.accent else Color.Transparent, shape)
-                    .clickable(role = Role.RadioButton) { onSelect(index) }.padding(horizontal = Iris.spacing.lg),
+                    .clickable(enabled = enabled, role = Role.RadioButton) { onSelect(index) }.padding(horizontal = Iris.spacing.lg),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
                 IText(option, style = Iris.typography.labelLarge, color = if (selected) Iris.colors.content else Iris.colors.contentDim)
@@ -55,5 +57,6 @@ fun ISegmentedStates() = PreviewBackdrop {
         ISegmented(listOf("Super 8", "16mm"), selectedIndex = 0, onSelect = {})
         ISegmented(listOf("Super 8", "16mm"), selectedIndex = 1, onSelect = {})
         ISegmented(listOf("A", "B", "C"), selectedIndex = 1, onSelect = {})
+        ISegmented(listOf("Super 8", "16mm"), selectedIndex = 1, onSelect = {}, enabled = false)
     }
 }
