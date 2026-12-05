@@ -47,6 +47,7 @@ uniform float uGrainStrength;
 uniform float uVig;
 uniform float uFlicker;
 uniform float uHal;
+uniform float uFade;
 uniform vec4 uLeak;
 uniform float uDust;
 uniform float uDustSeed;
@@ -69,6 +70,15 @@ float sdBox(vec2 p, vec2 b, float r) {
     vec2 q = abs(p) - b + r;
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
 }
+// Faded print: soft highlight rolloff, slight desaturation, warm cast and milky lifted blacks, all scaled by f.
+vec3 fade(vec3 c, float f) {
+    vec3 hi = max(c - 0.6, 0.0);
+    c = c - hi + mix(hi, 0.4 * tanh(hi / 0.4), f * 0.8);
+    c = mix(vec3(dot(c, vec3(0.299, 0.587, 0.114))), c, 1.0 - 0.18 * f);
+    c *= mix(vec3(1.0), vec3(1.06, 1.0, 0.88), f);
+    vec3 lift = f * vec3(0.075, 0.065, 0.055);
+    return lift + c * (1.0 - lift);
+}
 // Upsample the low-res film image with a small tent so its pixels do not show as blocks.
 vec3 film(vec2 p) {
     vec2 t = 0.5 / uLowSize;
@@ -86,6 +96,7 @@ void main() {
         + glowAt(p + vec2(0.05, -0.04)) + glowAt(p + vec2(-0.05, -0.04))) * 0.25;
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
     c += glow * 0.6 * uHal * vec3(1.0, 0.32, 0.08);
+    c = fade(c, uFade);
     vec2 d = vP - 0.5;
     // Vignette follows the 4:3 frame: rounded-rect falloff, centred slightly off so the corners are uneven.
     float vig = smoothstep(-0.35, 0.12, sdBox((d - vec2(0.03, -0.02)) * vec2(1.3333, 1.0), vec2(0.6667, 0.5), 0.12));
