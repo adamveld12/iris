@@ -22,7 +22,7 @@ private const val GREY_LUMA = 0.4586f
 private const val GAMMA = 2.2f
 
 /** Fraction of the exposure error corrected per metering reading, in log space. */
-private const val AE_RATE = 0.25f
+private const val AE_RATE = 0.5f
 
 /** Errors smaller than this (EV) are left alone so the exposure does not pump. */
 private const val AE_DEADBAND_EV = 0.1f
