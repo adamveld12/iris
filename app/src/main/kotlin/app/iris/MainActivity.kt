@@ -33,7 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private fun applyCamera() {
         camera.setAeLock(state.aeLock)
         camera.setBacklight(state.backlight)
+        camera.setLinearZoom(state.zoom)
     }
 
     private fun loadLut() = parseCube(assets.open("luts/${state.stock}.cube").bufferedReader().readText())
@@ -184,18 +190,41 @@ class MainActivity : ComponentActivity() {
                 label = { Text("Fade") }
             )
         }
+        val zoom: @Composable () -> Unit = {
+            HoldButton("W") { send(Event.ZoomHold(if (it) -1 else 0)) }
+            HoldButton("T") { send(Event.ZoomHold(if (it) 1 else 0)) }
+        }
+        LaunchedEffect(state.zoomDir) {
+            var last = System.nanoTime()
+            while (state.zoomDir != 0) {
+                delay(33)
+                val now = System.nanoTime()
+                send(Event.ZoomTick((now - last) / 1e9f))
+                last = now
+                camera.setLinearZoom(state.zoom)
+            }
+        }
         if (landscape) Column(
             Modifier.padding(8.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) { formats(); exposure(); record() }
+        ) { formats(); exposure(); zoom(); record() }
         else Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (group in listOf<@Composable () -> Unit>({ record(); formats() }, exposure)) Row(
+            for (group in listOf<@Composable () -> Unit>({ record(); formats() }, exposure, zoom)) Row(
                 Modifier.horizontalScroll(rememberScrollState()),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) { group() }
         }
+    }
+
+    /** Button that reports whether it is being held; used for the power zoom. */
+    @Composable
+    private fun HoldButton(label: String, onHold: (Boolean) -> Unit) {
+        val source = remember { MutableInteractionSource() }
+        val held by source.collectIsPressedAsState()
+        LaunchedEffect(held) { onHold(held) }
+        Button(onClick = {}, interactionSource = source) { Text(label) }
     }
 
     /** Exposure needle: a scale from -2 to +2 EV with a needle at [ev]; amber while the exposure is locked. */
