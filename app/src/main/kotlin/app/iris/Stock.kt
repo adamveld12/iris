@@ -23,3 +23,15 @@ private fun stockVersion(id: String) = id.substringAfter('@', "0").toIntOrNull()
 /** The latest version of each stock from the versioned ids (`vision3_500t@1`, `vision3_500t@2`, ...), sorted by id. */
 fun latestStocks(ids: List<String>): List<String> =
     ids.groupBy { it.substringBefore('@') }.values.map { versions -> versions.maxBy(::stockVersion) }.sorted()
+
+private val NAMES = mapOf(
+    "vision3_50d" to "Vision3 50D",
+    "vision3_200t" to "Vision3 200T",
+    "vision3_500t" to "Vision3 500T",
+    "ektachrome_100d" to "Ektachrome 100D",
+    "tri_x" to "Tri-X",
+    "kodachrome_inspired" to "Kodachrome*"
+)
+
+/** Display name of a stock from its versioned id, without the version; the * marks "inspired by". Unknown stocks show their base id. */
+fun stockName(id: String): String = id.substringBefore('@').let { NAMES[it] ?: it }
