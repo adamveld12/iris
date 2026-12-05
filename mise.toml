@@ -43,12 +43,20 @@ run = "actionlint"
 
 [tasks.lint]
 description = "Run Android lint on the debug variant"
-run = "./gradlew :app:lintDebug"
+run = "./gradlew :app:lintDebug :designsystem:lintDebug"
 
 [tasks.check]
-description = "Per-commit check: workflow lint, Android lint and debug build"
+description = "Per-commit check: workflow lint, Android lint, architecture tests and debug build"
 depends = ["lint:ci", "lint"]
-run = "./gradlew assembleDebug"
+run = "./gradlew assembleDebug :konsist:test"
+
+[tasks."screenshot:record"]
+description = "Render the design system @Preview screenshot tests and overwrite the golden images"
+run = "./gradlew :designsystem:recordRoborazziDebug"
+
+[tasks."screenshot:verify"]
+description = "Render the design system @Preview screenshot tests and compare them with the golden images"
+run = "./gradlew :designsystem:verifyRoborazziDebug"
 
 [tasks.install]
 description = "Install the debug APK on the connected device"
