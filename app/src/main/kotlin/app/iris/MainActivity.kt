@@ -56,6 +56,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import android.os.SystemClock
 
 class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
@@ -109,11 +112,28 @@ class MainActivity : ComponentActivity() {
         permission.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
         enableEdgeToEdge(SystemBarStyle.dark(Color.Black.toArgb()), SystemBarStyle.dark(Color.Black.toArgb()))
         window.setBackgroundDrawable(ColorDrawable(Color.Black.toArgb()))
+        send(Event.Interaction(SystemClock.elapsedRealtime()))
         setContent {
+            LaunchedEffect(Unit) {
+                while (true) {
+                    delay(5_000)
+                    send(Event.IdleTick(SystemClock.elapsedRealtime()))
+                }
+            }
             MaterialTheme(darkColorScheme()) {
-                Box(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding(), Alignment.Center) {
+                Box(
+                    Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding().pointerInput(Unit) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                awaitPointerEvent(PointerEventPass.Initial)
+                                send(Event.Interaction(SystemClock.elapsedRealtime()))
+                            }
+                        }
+                    },
+                    Alignment.Center
+                ) {
                     when (state.cameraGranted) {
-                        true -> {
+                        true -> if (state.standby) Text("Tap to resume", color = Color.White) else {
                             val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                             if (landscape) Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                                 StockPicker(true)
@@ -324,6 +344,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        send(Event.Interaction(SystemClock.elapsedRealtime()))
         (getSystemService(DISPLAY_SERVICE) as DisplayManager).registerDisplayListener(displayListener, null)
     }
 

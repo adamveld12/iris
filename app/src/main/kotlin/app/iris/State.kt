@@ -18,8 +18,15 @@ data class State(val stocks: List<String> = emptyList(), val stock: String = sto
     val limits: ExposureLimits? = null,
     val exposure: Exposure = Exposure(100, 25_000_000L),
     /** Last metered centre-weighted luminance of the camera image. */
-    val luma: Float = 0.4586f
+    val luma: Float = 0.4586f,
+    /** Clock time (millis) of the last touch or of the last idle check made while recording. */
+    val lastInteraction: Long = 0L,
+    /** Camera and rendering are stopped after [IDLE_MILLIS] without touch; any touch resumes. */
+    val standby: Boolean = false
 )
+
+/** Idle time without touch (while not recording) before standby. */
+const val IDLE_MILLIS = 120_000L
 
 /** Power zoom speed in linear-zoom units per second. */
 const val ZOOM_PER_SECOND = 0.25f
@@ -45,6 +52,10 @@ sealed interface Event {
     data class Sensor(val limits: ExposureLimits?) : Event
     /** Centre-weighted luminance of the camera image, 0..1. */
     data class Meter(val luma: Float) : Event
+    /** Touch anywhere (or the activity resuming) at clock time [nowMillis]. */
+    data class Interaction(val nowMillis: Long) : Event
+    /** Periodic check at clock time [nowMillis]; recording keeps the screen awake by refreshing the idle timer. */
+    data class IdleTick(val nowMillis: Long) : Event
 }
 
 fun reduce(state: State, event: Event): State = when (event) {
@@ -63,6 +74,12 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.Filter85 -> state.copy(filter85 = event.on)
     is Event.SelectStock -> state.copy(stock = event.stock)
     is Event.Sensor -> state.copy(limits = event.limits, exposure = event.limits?.let { Exposure(it.minIso, shutterNanos(state.format).coerceIn(it.minNanos, it.maxNanos)) } ?: state.exposure)
+    is Event.Interaction -> state.copy(lastInteraction = event.nowMillis, standby = false)
+    is Event.IdleTick -> when {
+        state.recording -> state.copy(lastInteraction = event.nowMillis)
+        event.nowMillis - state.lastInteraction >= IDLE_MILLIS -> state.copy(standby = true)
+        else -> state
+    }
     is Event.Meter -> state.copy(luma = event.luma, exposure = state.limits?.let {
         nextExposure(state.exposure, event.luma, compensationEv(state), state.aeLock, it, shutterNanos(state.format))
     } ?: state.exposure)

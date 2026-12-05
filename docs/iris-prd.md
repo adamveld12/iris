@@ -120,6 +120,7 @@ Modelled on Super 8 / 16mm cameras: automatic exposure, fixed white balance, man
 | Power zoom | W and T buttons; hold to zoom at a constant, smooth speed. Replaces pinch zoom |
 | Manual focus | Slider, near to infinity; autofocus is off. Shown only if the device supports manual focus. A split-image focusing aid is drawn in the centre of the viewfinder only (never recorded) |
 | 85 filter: Daylight / Tungsten | Switch; the label shows the current setting. Daylight: daylight white balance. Tungsten: tungsten white balance. White balance is fixed like film; there is no auto white balance |
+| Standby | After 2 minutes without a touch while not recording, the camera and rendering stop and the screen goes black with "Tap to resume"; a tap brings the viewfinder back (the camera rebinds, so there is a short delay). Recording, including the fade-out at its end, never goes to standby |
 | Torch | Continuous light for video |
 | Stabilization | Off (the jitter is part of the look) |
 
