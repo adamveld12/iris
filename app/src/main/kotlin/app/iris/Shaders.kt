@@ -30,8 +30,9 @@ void main() {
     // Box-filter each low-res pixel from four sub-samples so decimating the camera image does not alias.
     vec2 q = 0.25 / uLowSize;
     vec3 lin = (cam(vP + q) + cam(vP - q) + cam(vP + vec2(q.x, -q.y)) + cam(vP + vec2(-q.x, q.y))) * 0.25;
-    // lowTex holds scene-linear light; the 8-bit fallback holds display values instead.
-    o = vec4(uLinear > 0.5 ? lin : pow(max(lin, 0.0), vec3(1.0 / 2.2)), 1.0);
+    // lowTex holds scene-linear light (the 8-bit fallback holds display values instead) and, in alpha, log2 luminance over [-12, 2] scaled to 0..1.
+    float y = dot(lin, vec3(0.2126, 0.7152, 0.0722));
+    o = vec4(uLinear > 0.5 ? lin : pow(max(lin, 0.0), vec3(1.0 / 2.2)), (log2(max(y, exp2(-12.0))) + 12.0) / 14.0);
 }"""
 
 /** Metering pass: mean luminance of each cell of a 4x3 grid, from a blurry mip of the low-res camera image. */
@@ -79,6 +80,7 @@ uniform float uTilt;
 uniform float uNegative;
 uniform vec3 uHalK;
 uniform vec3 uHalSigma;
+uniform vec2 uAdj;
 uniform vec4 uFlare;
 uniform vec3 uFog;
 uniform vec4 uHair[2];
@@ -136,27 +138,27 @@ vec3 gate(vec3 c, vec2 gv) {
     c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
     return mix(border, c, window);
 }
-vec3 lowLin(vec2 p, float lod) {
-    vec3 v = textureLod(uLow, p, lod).rgb;
-    return uLinear > 0.5 ? v : pow(v, vec3(2.2));
+vec4 lowAt(vec2 p, float lod) {
+    vec4 v = textureLod(uLow, p, lod);
+    return vec4(uLinear > 0.5 ? v.rgb : pow(v.rgb, vec3(2.2)), v.a);
 }
-// Upsample the low-res film image (scene-linear) with a small tent so its pixels do not show as blocks.
-vec3 film(vec2 p) {
+// Upsample the low-res film image (scene-linear rgb, log luminance in alpha) with a small tent so its pixels do not show as blocks.
+vec4 film(vec2 p) {
     vec2 t = 0.5 / uLowSize;
-    return (lowLin(p + t, 0.0) + lowLin(p - t, 0.0) + lowLin(p + vec2(t.x, -t.y), 0.0) + lowLin(p + vec2(-t.x, t.y), 0.0)) * 0.25;
+    return (lowAt(p + t, 0.0) + lowAt(p - t, 0.0) + lowAt(p + vec2(t.x, -t.y), 0.0) + lowAt(p + vec2(-t.x, t.y), 0.0)) * 0.25;
 }
-// Per-channel Gaussian of scene-linear light, sigma uHalSigma (low-res texels): four diagonal taps 0.6 sigma out per axis, each from the mip
+// Gaussian of the low-res film image (rgb and alpha), sigma in low-res texels: four diagonal taps 0.6 sigma out per axis, each from the mip
 // whose blur (about 0.6 * 2^lod texels) supplies the remaining 0.8 sigma.
-vec3 halo(vec2 p) {
-    vec3 lod = log2(max(0.8 * uHalSigma, 0.6) / 0.6);
-    vec3 off = 0.6 * uHalSigma;
-    vec2 r = off.r / uLowSize, g = off.g / uLowSize, b = off.b / uLowSize;
-    vec3 h = vec3(0.0);
-    for (int k = 0; k < 4; k++) {
-        vec2 d = vec2(k < 2 ? -1.0 : 1.0, k % 2 == 0 ? -1.0 : 1.0);
-        h += vec3(lowLin(p + d * r, lod.r).r, lowLin(p + d * g, lod.g).g, lowLin(p + d * b, lod.b).b);
-    }
+vec4 gauss(vec2 p, float sigma) {
+    float lod = log2(max(0.8 * sigma, 0.6) / 0.6);
+    vec2 r = 0.6 * sigma / uLowSize;
+    vec4 h = vec4(0.0);
+    for (int k = 0; k < 4; k++) h += lowAt(p + vec2(k < 2 ? -1.0 : 1.0, k % 2 == 0 ? -1.0 : 1.0) * r, lod);
     return h * 0.25;
+}
+// Per-channel Gaussian of scene-linear light, sigma uHalSigma (low-res texels).
+vec3 halo(vec2 p) {
+    return vec3(gauss(p, uHalSigma.r).r, gauss(p, uHalSigma.g).g, gauss(p, uHalSigma.b).b);
 }
 // A soft disc with a slightly brighter rim, radius r (in height units) at ctr.
 float disc(vec2 ctr, float r) {
@@ -189,7 +191,10 @@ void main() {
     if (uSplit > 0.5 && sr < 0.09) so.x = splitOffset() * (sp.y > 0.0 ? 1.0 : -1.0);
     // Lateral colour fringing: R and B shift in opposite directions, growing towards the frame edges (fringe in 960x720 pixels).
     vec2 fo = uFringe * (vP - 0.5) * 2.0 / vec2(960.0, 720.0);
-    vec3 c = vec3(film(p + fo + so).r, film(p + so).g, film(p - fo + so).b);
+    vec4 f = film(p + so);
+    vec3 c = vec3(film(p + fo + so).r, f.g, film(p - fo + so).b);
+    // Adjacency (chemical sharpening) in log luminance: shift the exposure by D times the log difference from the local Gaussian, same on all channels.
+    c *= exp2(clamp(uAdj.y * (f.a - gauss(p + so, uAdj.x).a) * 14.0, -0.5, 0.5));
     // Halation: each channel's blurred light added back in linear light, normalised so grey stays grey.
     c = (c + uHalK * halo(p + so)) / (1.0 + uHalK);
     c = pow(max(c, 0.0), vec3(1.0 / 2.2));
