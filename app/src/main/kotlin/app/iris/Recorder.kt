@@ -17,12 +17,10 @@ import kotlin.concurrent.thread
 
 const val VIDEO_W = 960
 const val VIDEO_H = 720
-const val FPS = 24
-const val FRAME_NANOS = 1_000_000_000L / FPS
 private const val SAMPLE_RATE = 44100
 
 /** Constant-frame-rate slot for a frame [sinceStartNanos] after the first one; frames sharing a slot are dropped. */
-fun frameSlot(sinceStartNanos: Long): Long = (sinceStartNanos + FRAME_NANOS / 2) / FRAME_NANOS
+fun frameSlot(sinceStartNanos: Long, fps: Int): Long = (sinceStartNanos * fps + 500_000_000L) / 1_000_000_000L
 
 /** Muxer that starts once all tracks are added; writers wait for that. */
 private class Mux(private val file: File, private val tracks: Int) {
@@ -58,7 +56,7 @@ class ClipRecorder(private val cacheDir: File, private val store: ClipStore) {
     )
 
     @SuppressLint("MissingPermission")
-    fun start(renderer: FilmRenderer, withAudio: Boolean) {
+    fun start(renderer: FilmRenderer, fps: Int, withAudio: Boolean) {
         val file = File.createTempFile("clip", ".mp4", cacheDir)
         val mic = if (withAudio) micOrNull() else null
         val mux = Mux(file, if (mic != null) 2 else 1)
@@ -68,7 +66,7 @@ class ClipRecorder(private val cacheDir: File, private val store: ClipStore) {
             MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, VIDEO_W, VIDEO_H).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
                 setInteger(MediaFormat.KEY_BIT_RATE, 8_000_000)
-                setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
+                setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
             }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE
         )

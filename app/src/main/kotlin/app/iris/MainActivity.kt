@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
                         val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                         Viewfinder()
                         StockPicker(landscape)
-                        RecordButton(landscape)
+                        Controls(landscape)
                     }
                     false -> Text("Camera permission is required to use Iris.")
                     null -> Unit
@@ -91,13 +91,39 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun BoxScope.RecordButton(landscape: Boolean) = Button(
-        onClick = { if (state.recording) stopRecording() else startRecording() },
-        modifier = Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter).padding(16.dp)
-    ) { Text(if (state.recording) "Stop" else "Record") }
+    private fun BoxScope.Controls(landscape: Boolean) {
+        val record: @Composable () -> Unit = {
+            Button(onClick = { if (state.recording) stopRecording() else startRecording() }) {
+                Text(if (state.recording) "Stop" else "Record")
+            }
+        }
+        val formats: @Composable () -> Unit = {
+            FORMATS.forEach { format ->
+                FilterChip(
+                    selected = format == state.format,
+                    enabled = !state.recording,
+                    onClick = {
+                        send(Event.SelectFormat(format))
+                        renderer?.setFormat(format)
+                    },
+                    label = { Text(format.label) }
+                )
+            }
+        }
+        if (landscape) Column(
+            Modifier.align(Alignment.CenterEnd).padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) { formats(); record() }
+        else Row(
+            Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) { record(); formats() }
+    }
 
     private fun startRecording() {
-        recorder.start(renderer ?: return, state.micGranted)
+        recorder.start(renderer ?: return, state.format.fps, state.micGranted)
         send(Event.Recording(true))
     }
 
@@ -136,6 +162,7 @@ class MainActivity : ComponentActivity() {
                         renderer = FilmRenderer().also { r ->
                             r.start(h.surface)
                             r.setLut(loadLut())
+                            r.setFormat(state.format)
                             camera.bind(this@MainActivity, r::onSurfaceRequest)
                         }
                     }
