@@ -12,4 +12,6 @@ data class IrisColors(
     val content: Color = Color(0xFFFFFFFF),
     val contentDim: Color = Color(0x8CFFFFFF),
     val outline: Color = Color(0x1FFFFFFF),
+    /** Opacity of a control that cannot be used. */
+    val disabledAlpha: Float = 0.38f,
 )

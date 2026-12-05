@@ -25,6 +25,10 @@ data class IrisSizes(
     val strokeWidth: Dp = 1.dp,
     /** Width of the side rail of controls in landscape. */
     val railWidth: Dp = 72.dp,
+    /** The vertical slider's length, track width and thumb diameter. */
+    val sliderLength: Dp = 160.dp,
+    val sliderTrack: Dp = 4.dp,
+    val sliderThumb: Dp = 20.dp,
 )
 
 data class IrisShapes(
