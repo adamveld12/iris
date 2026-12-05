@@ -50,6 +50,7 @@ uniform float uHal;
 uniform float uFade;
 uniform float uGate;
 uniform float uGain;
+uniform float uSplit;
 uniform float uFringe;
 uniform vec4 uDrift;
 uniform vec4 uLeak;
@@ -105,11 +106,28 @@ vec3 film(vec2 p) {
 float glowAt(vec2 p) {
     return smoothstep(0.55, 0.95, dot(textureLod(uLow, p, 2.0).rgb, vec3(0.299, 0.587, 0.114)));
 }
+float lum(vec2 p) { return dot(textureLod(uLow, p, 0.0).rgb, vec3(0.299, 0.587, 0.114)); }
+// Split-image offset from the centre's sharpness: local contrast at the low-res pixel scale at four points near the centre.
+// Sharp centre -> large contrast -> offset 0 (the halves line up).
+float splitOffset() {
+    vec2 t = 1.0 / uLowSize;
+    float g = 0.0;
+    for (int k = 0; k < 4; k++) {
+        vec2 q = vec2(0.5) + 0.03 * vec2(k < 2 ? -1.0 : 1.0, k % 2 == 0 ? -1.0 : 1.0);
+        g += abs(lum(q + vec2(t.x, 0.0)) - lum(q)) + abs(lum(q + vec2(0.0, t.y)) - lum(q));
+    }
+    return 0.04 * (1.0 - smoothstep(0.0, 0.2, g));
+}
 void main() {
     vec2 p = vP + uWeave;
+    // Split-image focusing aid (viewfinder only): a centre circle whose halves shift sideways by the focus error.
+    vec2 sp = (vP - 0.5) * vec2(1.3333, 1.0);
+    float sr = length(sp);
+    vec2 so = vec2(0.0);
+    if (uSplit > 0.5 && sr < 0.09) so.x = splitOffset() * (sp.y > 0.0 ? 1.0 : -1.0);
     // Lateral colour fringing: R and B shift in opposite directions, growing towards the frame edges (fringe in 960x720 pixels).
     vec2 fo = uFringe * (vP - 0.5) * 2.0 / vec2(960.0, 720.0);
-    vec3 c = vec3(film(p + fo).r, film(p).g, film(p - fo).b);
+    vec3 c = vec3(film(p + fo + so).r, film(p + so).g, film(p - fo + so).b);
     float glow = (glowAt(p + vec2(0.05, 0.04)) + glowAt(p + vec2(-0.05, 0.04))
         + glowAt(p + vec2(0.05, -0.04)) + glowAt(p + vec2(-0.05, -0.04))) * 0.25;
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
@@ -161,5 +179,10 @@ void main() {
     vec3 gc = vec3(vnoise(gp + 17.0), vnoise(gp + 31.0), vnoise(gp + 53.0)) * 0.65 + vec3(vnoise(gp * 2.1 + 11.0), vnoise(gp * 2.1 + 23.0), vnoise(gp * 2.1 + 41.0)) * 0.35;
     vec3 g = (mix(vec3(gl), gc, 0.4) - 0.5) * 1.7;
     c += g * uGrainStrength * (1.0 - 0.8 * smoothstep(0.5, 1.0, dot(c, vec3(0.299, 0.587, 0.114))));
+    if (uSplit > 0.5) {
+        float ring = 1.0 - smoothstep(0.0, px * 1.5, abs(sr - 0.09));
+        float bar = (1.0 - smoothstep(0.0, px * 1.5, abs(sp.y))) * step(sr, 0.09);
+        c = mix(c, vec3(1.0), max(ring, bar) * 0.8);
+    }
     o = vec4(c * uGain, 1.0);
 }"""

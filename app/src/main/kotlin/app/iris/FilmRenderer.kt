@@ -84,6 +84,7 @@ class FilmRenderer {
     private var lastSlot = -1L
     private var format = MM_16
     private var gate = false
+    private var split = false
     private var fadeOn = false
     private var fadeOutRequested = false
     private var fadeOutNanos = -1L
@@ -124,6 +125,9 @@ class FilmRenderer {
     fun setFormat(format: Format) = handler.post { this.format = format }
 
     fun setGate(on: Boolean) = handler.post { gate = on }
+
+    /** Shows the split-image focusing aid in the viewfinder (never in the recording). */
+    fun setSplit(on: Boolean) = handler.post { split = on }
 
     fun setFade(on: Boolean) = handler.post { fadeOn = on }
 
@@ -205,12 +209,12 @@ class FilmRenderer {
             val slot = frameSlot(st.timestamp - encStartNanos, format.fps)
             if (slot > lastSlot) {
                 lastSlot = slot
-                drawTo(encSurface, st.timestamp)
+                drawTo(encSurface, st.timestamp, false)
                 EGLExt.eglPresentationTimeANDROID(display, encSurface, slot * 1_000_000_000L / format.fps)
                 EGL14.eglSwapBuffers(display, encSurface)
             }
         }
-        drawTo(previewSurface, st.timestamp)
+        drawTo(previewSurface, st.timestamp, true)
         EGL14.eglSwapBuffers(display, previewSurface)
     }
 
@@ -244,7 +248,7 @@ class FilmRenderer {
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
     }
 
-    private fun drawTo(surface: EGLSurface, timestamp: Long) {
+    private fun drawTo(surface: EGLSurface, timestamp: Long, preview: Boolean) {
         EGL14.eglMakeCurrent(display, surface, surface, context)
         val size = IntArray(2)
         EGL14.eglQuerySurface(display, surface, EGL14.EGL_WIDTH, size, 0)
@@ -269,6 +273,7 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFade"), format.fade)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGate"), if (gate) 1f else 0f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGain"), gain)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSplit"), if (preview && split) 1f else 0f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFringe"), format.fringe)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uDrift"), 1, fx.drift, 0)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)

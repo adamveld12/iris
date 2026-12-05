@@ -32,6 +32,8 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -60,6 +62,9 @@ class MainActivity : ComponentActivity() {
         disabledLabelColor = Color.White.copy(alpha = 0.4f)
     )
     private fun applyCamera() {
+        send(Event.ManualFocus(camera.manualFocus))
+        renderer?.setSplit(state.manualFocus)
+        if (state.manualFocus) camera.setFocus(state.focus)
         camera.setAeLock(state.aeLock)
         camera.setBacklight(state.backlight)
         camera.setLinearZoom(state.zoom)
@@ -193,6 +198,17 @@ class MainActivity : ComponentActivity() {
         val zoom: @Composable () -> Unit = {
             HoldButton("W") { send(Event.ZoomHold(if (it) -1 else 0)) }
             HoldButton("T") { send(Event.ZoomHold(if (it) 1 else 0)) }
+            if (state.manualFocus) {
+                Text("Focus", color = Color.White)
+                Slider(
+                    value = state.focus,
+                    onValueChange = {
+                        send(Event.Focus(it))
+                        camera.setFocus(state.focus)
+                    },
+                    modifier = Modifier.width(140.dp)
+                )
+            }
         }
         LaunchedEffect(state.zoomDir) {
             var last = System.nanoTime()
