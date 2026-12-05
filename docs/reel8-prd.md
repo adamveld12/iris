@@ -23,7 +23,7 @@ Reel8 is an Android camera that records video with the look of Super 8 and 16mm 
 
 ## 3. Core User Flow
 1. **Load a cartridge:** pick a format (Super 8 / 16mm) and a stock, or a saved recipe.
-2. **Record clips:** hold or tap the shutter; a counter shows how much film is left.
+2. **Record clips:** hold or tap the shutter; a footage counter shows the feet of film left, counting down as frames are exposed, with a warning near the end.
 3. **Review:** watch the clips so far inside the app.
 4. **Finish:** the cartridge fills, or the user taps "Finish early".
 5. **Reel:** all clips are rendered into one MP4 and saved to the gallery.
@@ -36,6 +36,7 @@ With Cartridge mode rules switched off, this flow changes as described in §4.2.
 | Rule | Behavior when on |
 |---|---|
 | Cartridge length | Super 8 ≈ 3:20 at 18 fps (50 ft); 16mm ≈ 2:45 at 24 fps (100 ft) |
+| Footage counter | Shows film left in feet, counting down as frames are exposed (Super 8: 50 ft at 72 frames/ft; 16mm: 100 ft at 40 frames/ft); an end-of-film warning appears at 5 ft left |
 | Daily limit | 3 cartridges per day, resets at local midnight |
 | Locked per cartridge | Format + stock (or recipe) fixed for the whole cartridge |
 | Reel experience | Clips watchable only in the app; one combined reel saved to the gallery when the cartridge finishes; "Finish early" makes a shorter reel |
@@ -45,7 +46,7 @@ Four independent switches:
 
 | Switch | When off |
 |---|---|
-| 1. Cartridge length | No length limit; the cartridge ends only when the user finishes it |
+| 1. Cartridge length | No length limit; the cartridge ends only when the user finishes it. The footage counter counts feet shot upward and there is no end-of-film warning |
 | 2. Daily limit | Unlimited cartridges |
 | 3. Locked per cartridge | Format, stock, and recipe can change between clips |
 | 4. Reel experience | Each clip is saved to the gallery right after recording; no combined reel |
@@ -107,6 +108,7 @@ Applied every frame, in this order:
 | EV compensation | Slider, using the device's supported range |
 | Tap to focus/expose | On the viewfinder |
 | Torch | Continuous light for video |
+| Footage counter | Film left in feet, counting down per exposed frame; nothing is used while not recording. Warns at 5 ft left (flashing counter and a short haptic buzz), then the clip stops cleanly when the film runs out |
 | Zoom | Pinch |
 | Stabilization | Off (the jitter is part of the look) |
 
@@ -123,7 +125,7 @@ Applied every frame, in this order:
 | Audio | Mic → AAC, muxed with the video; mute toggle |
 | Reel | Clips stored in app storage; reel created by concatenating clips with the same encoding (no re-encode where possible) |
 | Storage | Reels and clips in MediaStore `Movies/Reel8/` |
-| Persistence | Cartridge state (rules, clips, remaining length) saved after every clip |
+| Persistence | Cartridge state (rules, clips, remaining footage) saved after every clip |
 | Daily limit | Counted locally per calendar day |
 | Min SDK | 29 (Android 10) |
 | Analytics | PostHog Android SDK |
