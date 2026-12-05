@@ -8,7 +8,9 @@ data class FrameFx(val weaveX: Float, val weaveY: Float, val flicker: Float,
     /** Exposure drift as (gradient dir x, dir y, gradient strength, overall level). */
     val drift: FloatArray,
     /** Hair in the gate as (x, y, angle, length, signed strength: light +, dark -; curl phase, amplitude, frequency); zeros when absent. */
-    val hair: FloatArray
+    val hair: FloatArray,
+    /** Steady edge fog as (edge direction x, y, level); the edge is chosen per session. */
+    val fog: FloatArray
 )
 
 private fun hash(a: Int, b: Int): Float {
@@ -79,6 +81,27 @@ private fun gateHair(format: Format, seconds: Float, seed: Int): FloatArray {
     return out
 }
 
+/** One steady orange-red fog along an edge picked per session, slowly breathing between 60% and 100%. */
+private fun edgeFog(format: Format, seconds: Float, seed: Int): FloatArray {
+    val edge = (hash(0, seed + 300) * 4).toInt()
+    return floatArrayOf(
+        if (edge < 2) 0f else if (edge == 2) 1f else -1f, if (edge >= 2) 0f else if (edge == 0) 1f else -1f,
+        format.edgeFog * (0.6f + 0.4f * smoothNoise(seconds / 6f, seed + 301))
+    )
+}
+
+private const val FLARE_THRESHOLD = 0.75f
+
+/** The brightest region of the 4x3 luminance grid as (x, y, intensity), all 0..1: the centroid of the cells above the threshold. */
+fun flareSpot(grid: FloatArray): FloatArray {
+    var weight = 0f; var x = 0f; var y = 0f
+    grid.forEachIndexed { i, v ->
+        val w = Math.max(v - FLARE_THRESHOLD, 0f).let { it * it }
+        weight += w; x += w * (i % 4 + 0.5f) / 4f; y += w * (i / 4 + 0.5f) / 3f
+    }
+    return if (weight == 0f) FloatArray(3) else floatArrayOf(x / weight, y / weight, ((grid.max() - FLARE_THRESHOLD) / (1f - FLARE_THRESHOLD)).coerceIn(0f, 1f))
+}
+
 fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
     // Weave: slow drift plus a little per-frame jitter, in output-frame uv units.
     fun weave(axis: Int) = ((smoothNoise(frame / 6f, seed + axis) - 0.5f) * 1.4f + (hash(frame, seed + axis + 10) - 0.5f) * 0.6f) * format.weave
@@ -93,7 +116,8 @@ fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
         weave(1), weave(2), 1f + (hash(frame, seed + 3) - 0.5f) * 2f * format.flicker,
         Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
         env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f,
-        scratches(format, frame, seed), drift(format, frame, seed), gateHair(format, frame.toFloat() / format.fps, seed)
+        scratches(format, frame, seed), drift(format, frame, seed), gateHair(format, frame.toFloat() / format.fps, seed),
+        edgeFog(format, frame.toFloat() / format.fps, seed)
     )
 }
 

@@ -100,6 +100,8 @@ class FilmRenderer {
     private var fadeOutRequested = false
     private var fadeOutNanos = -1L
     private var gain = 1f
+    private var flare = FloatArray(3)
+    private var halTint = floatArrayOf(1f, 0.32f, 0.08f)
     private val seed = java.util.Random().nextInt()
     /** Gate tilt for the session: about 0.3 degrees either way. */
     private val tilt = (if (seed % 2 == 0) 1f else -1f) * 0.0052f
@@ -159,7 +161,9 @@ class FilmRenderer {
     /** Starts the fade to black; the caller stops encoding once it has finished. */
     fun fadeOut() = handler.post { fadeOutRequested = true }
 
-    fun setLut(lut: Lut) = handler.post {
+    /** Loads the stock's LUT; [monochrome] stocks bloom white. */
+    fun setLut(lut: Lut, monochrome: Boolean) = handler.post {
+        halTint = if (monochrome) floatArrayOf(1f, 1f, 1f) else floatArrayOf(1f, 0.32f, 0.08f)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
         GLES30.glTexImage3D(
@@ -285,7 +289,9 @@ class FilmRenderer {
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glReadPixels(0, 0, METER_W, METER_H, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, meterBytes)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
-        meterListener?.invoke(FloatArray(METER_W * METER_H) { (meterBytes.get(it * 4).toInt() and 0xFF) / 255f })
+        val grid = FloatArray(METER_W * METER_H) { (meterBytes.get(it * 4).toInt() and 0xFF) / 255f }
+        flare = flareSpot(grid)
+        meterListener?.invoke(grid)
     }
 
     private fun drawTo(surface: EGLSurface, timestamp: Long, preview: Boolean) {
@@ -321,6 +327,9 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDustSeed"), fx.dustSeed)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uScratch"), 3, fx.scratches, 0)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTilt"), tilt)
+        GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uHalTint"), 1, halTint, 0)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uFlare"), flare[0], flare[1], flare[2], format.flare)
+        GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uFog"), 1, fx.fog, 0)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHair"), 2, fx.hair, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
