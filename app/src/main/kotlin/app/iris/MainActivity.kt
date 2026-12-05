@@ -125,7 +125,7 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun Controls(landscape: Boolean) {
         val record: @Composable () -> Unit = {
-            Button(onClick = { if (state.recording) stopRecording() else startRecording() }) {
+            Button(enabled = !state.stopping, onClick = { if (state.recording) stopRecording() else startRecording() }) {
                 Text(if (state.recording) "Stop" else "Record")
             }
         }
@@ -173,6 +173,16 @@ class MainActivity : ComponentActivity() {
                 colors = chipColors,
                 label = { Text("Backlight") }
             )
+            FilterChip(
+                selected = state.fade,
+                enabled = !state.recording,
+                onClick = {
+                    send(Event.Fade(!state.fade))
+                    renderer?.setFade(state.fade)
+                },
+                colors = chipColors,
+                label = { Text("Fade") }
+            )
         }
         if (landscape) Column(
             Modifier.padding(8.dp).verticalScroll(rememberScrollState()),
@@ -201,7 +211,14 @@ class MainActivity : ComponentActivity() {
         send(Event.Recording(true))
     }
 
-    private fun stopRecording() {
+    /** With Fade on, fades to black for [FADE_NANOS] before the clip actually ends. */
+    private fun stopRecording(immediately: Boolean = false) {
+        if (state.fade && !immediately) {
+            send(Event.Stopping)
+            renderer?.fadeOut()
+            window.decorView.postDelayed({ if (state.recording) stopRecording(true) }, FADE_NANOS / 1_000_000)
+            return
+        }
         send(Event.Recording(false))
         recorder.stop { saved ->
             runOnUiThread { Toast.makeText(this, if (saved) "Saved to Movies/Iris" else "Nothing recorded", Toast.LENGTH_SHORT).show() }
@@ -226,7 +243,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onPause() {
         (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(displayListener)
-        if (state.recording) stopRecording()
+        if (state.recording) stopRecording(true)
         super.onPause()
     }
 
@@ -246,6 +263,7 @@ class MainActivity : ComponentActivity() {
                             r.setLut(loadLut())
                             r.setFormat(state.format)
                             r.setGate(state.gate)
+                            r.setFade(state.fade)
                             r.setDisplayRotation(windowManager.defaultDisplay.rotation)
                             camera.bind(this@MainActivity, r::onSurfaceRequest) { applyCamera() }
                         }

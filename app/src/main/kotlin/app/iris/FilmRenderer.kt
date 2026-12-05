@@ -84,6 +84,10 @@ class FilmRenderer {
     private var lastSlot = -1L
     private var format = MM_16
     private var gate = false
+    private var fadeOn = false
+    private var fadeOutRequested = false
+    private var fadeOutNanos = -1L
+    private var gain = 1f
     private val seed = java.util.Random().nextInt()
 
     fun start(surface: Surface) = handler.post {
@@ -120,6 +124,11 @@ class FilmRenderer {
     fun setFormat(format: Format) = handler.post { this.format = format }
 
     fun setGate(on: Boolean) = handler.post { gate = on }
+
+    fun setFade(on: Boolean) = handler.post { fadeOn = on }
+
+    /** Starts the fade to black; the caller stops encoding once it has finished. */
+    fun fadeOut() = handler.post { fadeOutRequested = true }
 
     fun setLut(lut: Lut) = handler.post {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
@@ -164,6 +173,8 @@ class FilmRenderer {
         encSurface = EGL14.eglCreateWindowSurface(display, config, surface, intArrayOf(EGL14.EGL_NONE), 0)
         encStartNanos = -1L
         lastSlot = -1L
+        fadeOutRequested = false
+        fadeOutNanos = -1L
     }
 
     /** Stops feeding the encoder; [onDone] runs on the GL thread once no more frames will be submitted. */
@@ -186,8 +197,11 @@ class FilmRenderer {
         frameTransform(bufW, bufH, orientation, frameMatrix)
         EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
         renderLow()
+        gain = 1f
         if (encSurface != EGL14.EGL_NO_SURFACE) {
             if (encStartNanos < 0) encStartNanos = st.timestamp
+            if (fadeOutRequested && fadeOutNanos < 0) fadeOutNanos = st.timestamp
+            if (fadeOn) gain = fadeGain(st.timestamp - encStartNanos, if (fadeOutNanos < 0) null else st.timestamp - fadeOutNanos)
             val slot = frameSlot(st.timestamp - encStartNanos, format.fps)
             if (slot > lastSlot) {
                 lastSlot = slot
@@ -254,6 +268,7 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHal"), format.halation)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFade"), format.fade)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGate"), if (gate) 1f else 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGain"), gain)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFringe"), format.fringe)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uDrift"), 1, fx.drift, 0)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)

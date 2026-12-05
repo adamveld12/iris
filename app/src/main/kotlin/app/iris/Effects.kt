@@ -68,3 +68,9 @@ fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
         scratches(format, frame, seed), drift(format, frame, seed)
     )
 }
+
+const val FADE_NANOS = 1_000_000_000L
+
+/** Brightness gain 0..1: ramps up over [FADE_NANOS] from clip start and down over it from the stop request. */
+fun fadeGain(sinceStartNanos: Long, sinceStopNanos: Long?): Float =
+    minOf(sinceStartNanos.toFloat() / FADE_NANOS, 1f - (sinceStopNanos ?: 0L).toFloat() / FADE_NANOS).coerceIn(0f, 1f)
