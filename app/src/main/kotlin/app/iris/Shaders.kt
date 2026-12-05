@@ -26,6 +26,16 @@ void main() {
     o = vec4((cam(vP + q) + cam(vP - q) + cam(vP + vec2(q.x, -q.y)) + cam(vP + vec2(-q.x, q.y))) * 0.25, 1.0);
 }"""
 
+/** Metering pass: mean luminance of each cell of a 4x3 grid, from a blurry mip of the low-res camera image. */
+internal const val FRAGMENT_METER = """#version 300 es
+precision mediump float;
+uniform sampler2D uLow;
+in vec2 vP;
+out vec4 o;
+void main() {
+    o = vec4(vec3(dot(textureLod(uLow, vP, 5.0).rgb, vec3(0.299, 0.587, 0.114))), 1.0);
+}"""
+
 internal const val VERTEX = """#version 300 es
 out vec2 vP;
 const vec2 P[4] = vec2[](vec2(-1,-1), vec2(1,-1), vec2(-1,1), vec2(1,1));

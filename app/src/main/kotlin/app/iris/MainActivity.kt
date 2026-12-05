@@ -62,6 +62,8 @@ class MainActivity : ComponentActivity() {
         disabledLabelColor = Color.White.copy(alpha = 0.4f)
     )
     private fun applyCamera() {
+        send(Event.Sensor(camera.exposureLimits))
+        if (state.limits != null) camera.setExposure(state.exposure)
         send(Event.ManualFocus(camera.manualFocus))
         renderer?.setSplit(state.manualFocus)
         if (state.manualFocus) camera.setFocus(state.focus)
@@ -69,6 +71,13 @@ class MainActivity : ComponentActivity() {
         camera.setAeLock(state.aeLock)
         camera.setBacklight(state.backlight)
         camera.setLinearZoom(state.zoom)
+    }
+
+    /** Auto exposure: steps the loop on a new reading and sends the result to the sensor when it changed. */
+    private fun onMeter(grid: FloatArray) {
+        val before = state.exposure
+        send(Event.Meter(centreWeightedLuma(grid)))
+        if (state.exposure != before) camera.setExposure(state.exposure)
     }
 
     private fun loadLut() = parseCube(assets.open("luts/${state.stock}.cube").bufferedReader().readText())
@@ -166,7 +175,7 @@ class MainActivity : ComponentActivity() {
             )
         }
         val exposure: @Composable () -> Unit = {
-            Needle(needleEv(state), state.aeLock)
+            Needle(compensationEv(state), state.aeLock)
             FilterChip(
                 selected = state.aeLock,
                 onClick = {
@@ -319,6 +328,7 @@ class MainActivity : ComponentActivity() {
                             r.setFormat(state.format)
                             r.setGate(state.gate)
                             r.setFade(state.fade)
+                            r.setMeterListener { grid -> runOnUiThread { onMeter(grid) } }
                             r.setDisplayRotation(windowManager.defaultDisplay.rotation)
                             camera.bind(this@MainActivity, r::onSurfaceRequest) { applyCamera() }
                         }

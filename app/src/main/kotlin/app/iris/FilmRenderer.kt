@@ -13,11 +13,17 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
 import android.view.Surface
+import java.nio.ByteBuffer
 import androidx.camera.core.SurfaceRequest
 
 /** Film resolution before [Format.resDiv]; the camera image is rendered at this size divided by it. */
 private const val FILM_W = 960f
 private const val FILM_H = 720f
+
+/** The camera image is metered on a grid of this many cells, every [METER_EVERY]th frame. */
+private const val METER_W = 4
+private const val METER_H = 3
+private const val METER_EVERY = 2
 
 /** Camera orientation inputs that decide the frame rotation. */
 data class FrameOrientation(val cameraTransformApplied: Boolean, val rotationDegrees: Int, val displayRotationDegrees: Int)
@@ -65,6 +71,11 @@ class FilmRenderer {
     private var cameraTexture: SurfaceTexture? = null
     private var program = 0
     private var lowProgram = 0
+    private var meterProgram = 0
+    private var meterFbo = 0
+    private var meterListener: ((FloatArray) -> Unit)? = null
+    private var frames = 0
+    private val meterBytes = ByteBuffer.allocateDirect(METER_W * METER_H * 4)
     private var oesTex = 0
     private var lutTex = 0
     private var lowTex = 0
@@ -111,11 +122,20 @@ class FilmRenderer {
 
         program = buildProgram(VERTEX, FRAGMENT)
         lowProgram = buildProgram(VERTEX_LOW, FRAGMENT_LOW)
-        val t = IntArray(3)
-        GLES30.glGenTextures(3, t, 0)
+        meterProgram = buildProgram(VERTEX, FRAGMENT_METER)
+        val t = IntArray(4)
+        GLES30.glGenTextures(4, t, 0)
         oesTex = t[0]; lutTex = t[1]; lowTex = t[2]
-        GLES30.glGenFramebuffers(1, t, 0)
-        lowFbo = t[0]
+        val meterTex = t[3]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, meterTex)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, METER_W, METER_H, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
+        GLES30.glGenFramebuffers(2, t, 0)
+        lowFbo = t[0]; meterFbo = t[1]
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, meterFbo)
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, meterTex, 0)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
@@ -130,6 +150,9 @@ class FilmRenderer {
     fun setSplit(on: Boolean) = handler.post { split = on }
 
     fun setFade(on: Boolean) = handler.post { fadeOn = on }
+
+    /** [listener] gets the 4x3 luminance grid (row-major, bottom row first) of the camera image, on the GL thread. */
+    fun setMeterListener(listener: (FloatArray) -> Unit) = handler.post { meterListener = listener }
 
     /** Starts the fade to black; the caller stops encoding once it has finished. */
     fun fadeOut() = handler.post { fadeOutRequested = true }
@@ -201,6 +224,7 @@ class FilmRenderer {
         frameTransform(bufW, bufH, orientation, frameMatrix)
         EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
         renderLow()
+        if (++frames % METER_EVERY == 0) meter()
         gain = 1f
         if (encSurface != EGL14.EGL_NO_SURFACE) {
             if (encStartNanos < 0) encStartNanos = st.timestamp
@@ -246,6 +270,20 @@ class FilmRenderer {
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
         GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+    }
+
+    /** Reads the mean luminance of each cell of a coarse grid from the low-res image: 12 pixels, so cheap. */
+    private fun meter() {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, meterFbo)
+        GLES30.glViewport(0, 0, METER_W, METER_H)
+        GLES30.glUseProgram(meterProgram)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(meterProgram, "uLow"), 0)
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glReadPixels(0, 0, METER_W, METER_H, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, meterBytes)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        meterListener?.invoke(FloatArray(METER_W * METER_H) { (meterBytes.get(it * 4).toInt() and 0xFF) / 255f })
     }
 
     private fun drawTo(surface: EGLSurface, timestamp: Long, preview: Boolean) {

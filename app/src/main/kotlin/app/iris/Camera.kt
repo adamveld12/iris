@@ -3,6 +3,8 @@ package app.iris
 import android.content.Context
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraMetadata
+import android.util.Range
 import androidx.camera.camera2.interop.Camera2CameraControl
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.CaptureRequestOptions
@@ -27,13 +29,18 @@ interface CameraSource {
     fun unbind()
     /** Display rotation as a [android.view.Surface] ROTATION_* constant. */
     fun setRotation(rotation: Int)
+    /** Holds the exposure in CameraX auto exposure; with manual exposure Iris's own loop does it. */
     fun setAeLock(on: Boolean)
-    /** +1 EV exposure compensation while on. */
+    /** +1 EV exposure compensation while on, in CameraX auto exposure; with manual exposure Iris's own loop does it. */
     fun setBacklight(on: Boolean)
-    /** Linear zoom, 0 (wide) to 1 (tele). */
     /** Fixed white balance like film: daylight (85 filter in) or tungsten (out); never automatic. */
     fun setDaylight(on: Boolean)
+    /** Linear zoom, 0 (wide) to 1 (tele). */
     fun setLinearZoom(zoom: Float)
+    /** Limits for manual exposure, or null when the sensor cannot be controlled manually (CameraX auto exposure stays on); valid once bound. */
+    val exposureLimits: ExposureLimits?
+    /** Manual sensor: automatic exposure off, fixed 30 fps, this ISO and exposure time. */
+    fun setExposure(exposure: Exposure)
     /** Whether the lens focus distance can be set; valid once bound. */
     val manualFocus: Boolean
     /** Switches autofocus off and focuses at [position]: 0 near to 1 infinity. */
@@ -49,6 +56,8 @@ class CameraXSource(private val context: Context) : CameraSource {
     private var minDiopters = 0f
 
     override val manualFocus get() = minDiopters > 0f
+    override var exposureLimits: ExposureLimits? = null
+        private set
 
     override fun bind(owner: LifecycleOwner, onRequest: (SurfaceRequest) -> Unit, onBound: () -> Unit) {
         val future = ProcessCameraProvider.getInstance(context)
@@ -65,8 +74,15 @@ class CameraXSource(private val context: Context) : CameraSource {
             preview.setSurfaceProvider(ContextCompat.getMainExecutor(context), onRequest)
             p.unbindAll()
             camera = p.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
-            minDiopters = Camera2CameraInfo.from(camera!!.cameraInfo)
-                .getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+            val info = Camera2CameraInfo.from(camera!!.cameraInfo)
+            minDiopters = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
+            exposureLimits = exposureLimits(
+                info.getCameraCharacteristic(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
+                    ?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR) == true,
+                info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE),
+                info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),
+                info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)
+            )
             onBound()
         }, ContextCompat.getMainExecutor(context))
     }
@@ -75,15 +91,31 @@ class CameraXSource(private val context: Context) : CameraSource {
         preview?.targetRotation = rotation
     }
 
-    private fun <T : Any> option(key: CaptureRequest.Key<T>, value: T) {
+    /** Applies all [values] in one request update. */
+    @Suppress("UNCHECKED_CAST")
+    private fun options(values: Map<CaptureRequest.Key<*>, Any>) {
         val control = camera?.cameraControl ?: return
-        Camera2CameraControl.from(control)
-            .addCaptureRequestOptions(CaptureRequestOptions.Builder().setCaptureRequestOption(key, value).build())
+        val builder = CaptureRequestOptions.Builder()
+        values.forEach { (key, value) -> builder.setCaptureRequestOption(key as CaptureRequest.Key<Any>, value) }
+        Camera2CameraControl.from(control).addCaptureRequestOptions(builder.build())
     }
 
-    override fun setAeLock(on: Boolean) = option(CaptureRequest.CONTROL_AE_LOCK, on)
+    private fun <T : Any> option(key: CaptureRequest.Key<T>, value: T) = options(mapOf(key to value))
+
+    override fun setExposure(exposure: Exposure) = options(mapOf(
+        CaptureRequest.CONTROL_AE_MODE to CaptureRequest.CONTROL_AE_MODE_OFF,
+        CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE to Range(30, 30),
+        CaptureRequest.SENSOR_FRAME_DURATION to FRAME_NANOS,
+        CaptureRequest.SENSOR_SENSITIVITY to exposure.iso,
+        CaptureRequest.SENSOR_EXPOSURE_TIME to exposure.nanos
+    ))
+
+    override fun setAeLock(on: Boolean) {
+        if (exposureLimits == null) option(CaptureRequest.CONTROL_AE_LOCK, on)
+    }
 
     override fun setBacklight(on: Boolean) {
+        if (exposureLimits != null) return
         val c = camera ?: return
         val ev = c.cameraInfo.exposureState
         val index = if (on) Math.round(1f / ev.exposureCompensationStep.toFloat()) else 0
