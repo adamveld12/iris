@@ -52,12 +52,24 @@ jobs:
         if: steps.ver.outputs.release == 'true'
       - name: Build
         if: steps.ver.outputs.release == 'true'
-        run: ./gradlew assembleDebug -PversionName=${{ steps.ver.outputs.version }} -PversionCode=${{ github.run_number }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.IRIS_KEYSTORE_BASE64 }}
+          IRIS_KEYSTORE_PASSWORD: ${{ secrets.IRIS_KEYSTORE_PASSWORD }}
+          IRIS_KEY_ALIAS: ${{ secrets.IRIS_KEY_ALIAS }}
+          IRIS_KEY_PASSWORD: ${{ secrets.IRIS_KEY_PASSWORD }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          for v in KEYSTORE_BASE64 IRIS_KEYSTORE_PASSWORD IRIS_KEY_ALIAS IRIS_KEY_PASSWORD; do
+            [ -n "${!v}" ] || { echo "::error::Missing secret for $v, see RELEASING.md"; exit 1; }
+          done
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/iris-release.jks"
+          export IRIS_KEYSTORE_FILE="$RUNNER_TEMP/iris-release.jks"
+          ./gradlew assembleRelease -PversionName="$VERSION" -PversionCode="$RUN_NUMBER"
+          mv app/build/outputs/apk/release/app-release.apk "iris-$VERSION.apk"
       - name: Release
         if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.ver.outputs.version }}
-        run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "iris-$VERSION-debug.apk"
-          gh release create "v$VERSION" "iris-$VERSION-debug.apk" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file changelog.md
+        run: gh release create "v$VERSION" "iris-$VERSION.apk" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file changelog.md
