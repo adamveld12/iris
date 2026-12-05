@@ -134,6 +134,16 @@ class MainActivity : ComponentActivity() {
                     label = { Text(format.label) }
                 )
             }
+            FilterChip(
+                selected = state.gate,
+                enabled = !state.recording,
+                onClick = {
+                    send(Event.Gate(!state.gate))
+                    renderer?.setGate(state.gate)
+                },
+                colors = chipColors,
+                label = { Text("Gate") }
+            )
         }
         if (landscape) Column(
             Modifier.padding(16.dp),
@@ -196,6 +206,7 @@ class MainActivity : ComponentActivity() {
                             r.start(h.surface)
                             r.setLut(loadLut())
                             r.setFormat(state.format)
+                            r.setGate(state.gate)
                             r.setDisplayRotation(windowManager.defaultDisplay.rotation)
                             camera.bind(this@MainActivity, r::onSurfaceRequest)
                         }

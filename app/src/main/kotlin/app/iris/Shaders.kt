@@ -48,6 +48,7 @@ uniform float uVig;
 uniform float uFlicker;
 uniform float uHal;
 uniform float uFade;
+uniform float uGate;
 uniform float uFringe;
 uniform vec4 uDrift;
 uniform vec4 uLeak;
@@ -80,6 +81,18 @@ vec3 fade(vec3 c, float f) {
     c *= mix(vec3(1.0), vec3(1.06, 1.0, 0.88), f);
     vec3 lift = f * vec3(0.075, 0.065, 0.055);
     return lift + c * (1.0 - lift);
+}
+// Super 8 gate: dark film border, rounded frame window, a glowing-rimmed sprocket hole and slivers of the neighbouring frames.
+vec3 gate(vec3 c) {
+    vec2 p = (vP - 0.5) * vec2(1.3333, 1.0);
+    float window = 1.0 - smoothstep(-0.001, 0.002, sdBox(p, vec2(0.585, 0.42), 0.05));
+    vec3 border = vec3(0.025, 0.018, 0.012);
+    vec3 sliver = textureLod(uLow, vec2(vP.x, vP.y - sign(p.y) * 0.88), 0.0).rgb * vec3(0.5, 0.42, 0.33);
+    border = mix(border, sliver, step(0.434, abs(p.y)) * step(abs(p.x), 0.585));
+    float sh = sdBox(p - vec2(-0.625, 0.0), vec2(0.018, 0.028), 0.008);
+    border = mix(border, vec3(0.0), 1.0 - smoothstep(0.0, 0.002, sh));
+    border += vec3(1.0, 0.45, 0.1) * (0.9 * (1.0 - smoothstep(0.0, 0.005, abs(sh + 0.002))) + 0.35 * exp(-max(sh, 0.0) * 120.0));
+    return mix(border, c, window);
 }
 // Upsample the low-res film image with a small tent so its pixels do not show as blocks.
 vec3 film(vec2 p) {
@@ -140,6 +153,7 @@ void main() {
         float hair = on * step(0.0, u) * step(u, len) * (1.0 - smoothstep(px * 0.4, px * 1.2, abs(v)));
         c = mix(c, vec3(0.0), hair * 0.75);
     }
+    if (uGate > 0.5) c = gate(c);
     // Grain: clumpy value noise at grain scale, partly independent per channel, weaker in highlights.
     vec2 gp = vP * vec2(960.0, 720.0) / uGrainSize + vec2(hash(vec2(uDustSeed, 1.0)), hash(vec2(uDustSeed, 2.0))) * 100.0;
     float gl = vnoise(gp) * 0.65 + vnoise(gp * 2.1 + 9.0) * 0.35;

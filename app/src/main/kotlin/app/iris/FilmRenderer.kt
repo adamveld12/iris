@@ -83,6 +83,7 @@ class FilmRenderer {
     private var encStartNanos = -1L
     private var lastSlot = -1L
     private var format = MM_16
+    private var gate = false
     private val seed = java.util.Random().nextInt()
 
     fun start(surface: Surface) = handler.post {
@@ -117,6 +118,8 @@ class FilmRenderer {
     }
 
     fun setFormat(format: Format) = handler.post { this.format = format }
+
+    fun setGate(on: Boolean) = handler.post { gate = on }
 
     fun setLut(lut: Lut) = handler.post {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
@@ -250,6 +253,7 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlicker"), fx.flicker)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHal"), format.halation)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFade"), format.fade)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGate"), if (gate) 1f else 0f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFringe"), format.fringe)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uDrift"), 1, fx.drift, 0)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)
