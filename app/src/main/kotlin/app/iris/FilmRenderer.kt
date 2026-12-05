@@ -250,6 +250,8 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlicker"), fx.flicker)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHal"), format.halation)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFade"), format.fade)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFringe"), format.fringe)
+        GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uDrift"), 1, fx.drift, 0)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDust"), format.dust)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDustSeed"), fx.dustSeed)

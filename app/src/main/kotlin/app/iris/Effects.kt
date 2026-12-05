@@ -4,7 +4,9 @@ package app.iris
 data class FrameFx(val weaveX: Float, val weaveY: Float, val flicker: Float,
     val leakDirX: Float, val leakDirY: Float, val leakIntensity: Float, val leakHue: Float, val dustSeed: Float,
     /** Three scratch slots as (x, signed opacity, y start, y end); opacity 0 when a slot is off. */
-    val scratches: FloatArray
+    val scratches: FloatArray,
+    /** Exposure drift as (gradient dir x, dir y, gradient strength, overall level). */
+    val drift: FloatArray
 )
 
 private fun hash(a: Int, b: Int): Float {
@@ -39,6 +41,16 @@ private fun scratches(format: Format, frame: Int, seed: Int): FloatArray = Float
     }
 }
 
+/** Uneven exposure that wanders over seconds: a gradient from a slowly turning direction, plus an overall level. */
+private fun drift(format: Format, frame: Int, seed: Int): FloatArray {
+    val t = frame.toFloat() / format.fps
+    val angle = smoothNoise(t / 4f, seed + 40) * 2f * Math.PI.toFloat()
+    return floatArrayOf(
+        Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
+        (smoothNoise(t / 3f, seed + 41) - 0.5f) * 0.4f * format.drift, (smoothNoise(t / 5f, seed + 42) - 0.5f) * 0.12f * format.drift
+    )
+}
+
 fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
     // Weave: slow drift plus a little per-frame jitter, in output-frame uv units.
     fun weave(axis: Int) = ((smoothNoise(frame / 6f, seed + axis) - 0.5f) * 1.4f + (hash(frame, seed + axis + 10) - 0.5f) * 0.6f) * format.weave
@@ -53,6 +65,6 @@ fun frameFx(format: Format, frame: Int, seed: Int): FrameFx {
         weave(1), weave(2), 1f + (hash(frame, seed + 3) - 0.5f) * 2f * format.flicker,
         Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
         env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f,
-        scratches(format, frame, seed)
+        scratches(format, frame, seed), drift(format, frame, seed)
     )
 }
