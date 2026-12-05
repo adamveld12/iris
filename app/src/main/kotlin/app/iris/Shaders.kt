@@ -200,9 +200,17 @@ void main() {
     float vig = smoothstep(-0.35, 0.12, sdBox((d - vec2(0.03, -0.02)) * vec2(1.3333, 1.0), vec2(0.6667, 0.5), 0.12));
     // Uneven exposure: a brightness gradient across the frame plus an overall level, both wandering over seconds; uGain is the fade in/out (shutter closing).
     c *= pow(max((1.0 - uVig * 0.75 * vig) * uFlicker * (1.0 + uDrift.z * dot(d, uDrift.xy) * 2.0 + uDrift.w) * uGain, 0.0), 2.2);
-    float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
-    float fg = smoothstep(0.2, 0.5, dot(d, uFog.xy));
-    c += pow(max(ghosts() + mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z + vec3(1.0, 0.32, 0.08) * fg * fg * uFog.z * 0.2, 0.0), vec3(2.2));
+    vec3 light = vec3(0.0); // flare ghosts, light leak and edge fog; each is skipped while its strength is 0
+    if (uFlare.z * uFlare.w > 0.0) light += ghosts();
+    if (uLeak.z > 0.0) {
+        float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
+        light += mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z;
+    }
+    if (uFog.z > 0.0) {
+        float fg = smoothstep(0.2, 0.5, dot(d, uFog.xy));
+        light += vec3(1.0, 0.32, 0.08) * fg * fg * uFog.z * 0.2;
+    }
+    c += pow(max(light, 0.0), vec3(2.2));
     // Adjacency (chemical sharpening) in log luminance: shift the exposure by D times the log difference from the local Gaussian, same on all channels.
     c *= exp2(clamp(uAdj.y * (f.a - gauss(p + so, uAdj.x).a) * 14.0, -0.5, 0.5));
     // Halation: each channel's blurred light added back in linear light, normalised so grey stays grey.
@@ -217,12 +225,13 @@ void main() {
     float px = max(fwidth(vP.y), 1e-4);
     for (int k = 0; k < 3; k++) { // vertical scratches, about 1px wide, wobbling and partial height
         vec4 s = uScratch[k];
+        if (s.y == 0.0) continue;
         float wob = sin(vP.y * 9.0 + s.x * 40.0) * 0.0015 + sin(vP.y * 23.0 + s.x * 17.0) * 0.0006;
         float line = 1.0 - smoothstep(0.0, px * 1.3, abs(vP.x - s.x - wob));
         float seg = smoothstep(s.z, s.z + 0.04, vP.y) * (1.0 - smoothstep(s.w - 0.04, s.w, vP.y));
         c = mix(c, vec3(step(0.0, s.y * (uNegative - 0.5))), abs(s.y) * line * seg);
     }
-    for (int k = 0; k < 8; k++) { // dust: per-frame irregular specks, mostly dark
+    if (uDust > 0.0) for (int k = 0; k < 8; k++) { // dust: per-frame irregular specks, mostly dark
         float fk = float(k);
         vec2 pos = vec2(hash(vec2(fk, uDustSeed)), hash(vec2(fk + 20.0, uDustSeed)));
         float on = step(hash(vec2(fk + 40.0, uDustSeed)), 0.5 * uDust);
@@ -235,7 +244,7 @@ void main() {
         float light = step(mix(0.88, 0.12, uNegative), hash(vec2(fk + 100.0, uDustSeed)));
         c = mix(c, vec3(light), on * (1.0 - smoothstep(re * 0.7, re, length(q))) * mix(0.85, 0.5, light * (1.0 - uNegative)));
     }
-    { // an occasional short curved hair
+    if (uDust > 0.0) { // an occasional short curved hair
         float on = step(hash(vec2(150.0, uDustSeed)), 0.12 * uDust);
         vec2 hq = (vP - vec2(hash(vec2(151.0, uDustSeed)), hash(vec2(152.0, uDustSeed)))) * vec2(1.3333, 1.0);
         float ha = hash(vec2(153.0, uDustSeed)) * 6.28;
