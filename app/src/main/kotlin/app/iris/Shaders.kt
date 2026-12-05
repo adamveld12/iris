@@ -68,6 +68,7 @@ uniform float uDust;
 uniform float uDustSeed;
 uniform vec4 uScratch[3];
 uniform float uTilt;
+uniform float uNegative;
 uniform vec3 uHalTint;
 uniform vec4 uFlare;
 uniform vec3 uFog;
@@ -190,7 +191,7 @@ void main() {
         float wob = sin(vP.y * 9.0 + s.x * 40.0) * 0.0015 + sin(vP.y * 23.0 + s.x * 17.0) * 0.0006;
         float line = 1.0 - smoothstep(0.0, px * 1.3, abs(vP.x - s.x - wob));
         float seg = smoothstep(s.z, s.z + 0.04, vP.y) * (1.0 - smoothstep(s.w - 0.04, s.w, vP.y));
-        c = mix(c, vec3(step(0.0, s.y)), abs(s.y) * line * seg);
+        c = mix(c, vec3(step(0.0, s.y * (uNegative - 0.5))), abs(s.y) * line * seg);
     }
     for (int k = 0; k < 8; k++) { // dust: per-frame irregular specks, mostly dark
         float fk = float(k);
@@ -202,8 +203,8 @@ void main() {
         float ph = hash(vec2(fk + 80.0, uDustSeed)) * 6.28;
         float a = atan(q.y, q.x);
         float re = r * (1.0 + 0.35 * sin(a * 3.0 + ph) + 0.2 * sin(a * 5.0 + ph * 2.0));
-        float light = step(0.88, hash(vec2(fk + 100.0, uDustSeed)));
-        c = mix(c, vec3(light), on * (1.0 - smoothstep(re * 0.7, re, length(q))) * mix(0.85, 0.5, light));
+        float light = step(mix(0.88, 0.12, uNegative), hash(vec2(fk + 100.0, uDustSeed)));
+        c = mix(c, vec3(light), on * (1.0 - smoothstep(re * 0.7, re, length(q))) * mix(0.85, 0.5, light * (1.0 - uNegative)));
     }
     { // an occasional short curved hair
         float on = step(hash(vec2(150.0, uDustSeed)), 0.12 * uDust);
@@ -214,18 +215,27 @@ void main() {
         float u = dot(hq, hd);
         float v = dot(hq, vec2(-hd.y, hd.x)) - (hash(vec2(155.0, uDustSeed)) - 0.5) * 6.0 * u * u;
         float hair = on * step(0.0, u) * step(u, len) * (1.0 - smoothstep(px * 0.4, px * 1.2, abs(v)));
-        c = mix(c, vec3(0.0), hair * 0.75);
+        c = mix(c, vec3(uNegative), hair * 0.75);
     }
     if (uGate > 0.5) c = gate(c, vP + uWeave);
-    { // hair in the gate: a long thin curly hair that stays put for seconds; signed strength is light (+) or dark (-)
+    if (uHair[1].x != 0.0) { // hair in the gate: a long thin curl that stays put for seconds; signed strength is light (+) or dark (-)
         vec2 hq = (vP + uWeave - uHair[0].xy) * vec2(1.3333, 1.0);
         vec2 hd = vec2(cos(uHair[0].z), sin(uHair[0].z));
-        float u = dot(hq, hd);
-        float v = dot(hq, vec2(-hd.y, hd.x));
-        float fv = uHair[1].z * sin(u * uHair[1].w + uHair[1].y);
-        float slope = uHair[1].z * uHair[1].w * cos(u * uHair[1].w + uHair[1].y);
-        float taper = smoothstep(0.0, 0.02, u) * (1.0 - smoothstep(uHair[0].w - 0.02, uHair[0].w, u));
-        float hair = step(0.0, u) * step(u, uHair[0].w) * taper * (1.0 - smoothstep(px * 0.5, px * 1.5, abs(v - fv) / sqrt(1.0 + slope * slope)));
+        vec2 q = vec2(dot(hq, hd), dot(hq, vec2(-hd.y, hd.x)));
+        float th = uHair[1].w * 6.2832;
+        float v = uHair[0].w / th;
+        float r = uHair[1].z;
+        float ph = uHair[1].y;
+        float dist = 1e3;
+        vec2 prev = vec2(0.0);
+        for (int i = 1; i <= 24; i++) { // trochoid: loops form when the radius exceeds the advance per radian
+            float t = float(i) / 24.0 * th;
+            vec2 cur = vec2(v * t - r * (sin(t + ph) - sin(ph)), r * (cos(ph) - cos(t + ph)));
+            vec2 e = cur - prev;
+            dist = min(dist, length(q - prev - e * clamp(dot(q - prev, e) / dot(e, e), 0.0, 1.0)));
+            prev = cur;
+        }
+        float hair = 1.0 - smoothstep(px * (0.5 + 0.5 * uNegative), px * (1.5 + 0.5 * uNegative), dist);
         c = mix(c, vec3(step(0.0, uHair[1].x)), abs(uHair[1].x) * hair);
     }
     // Grain: clumpy value noise at grain scale, partly independent per channel, weaker in highlights.
