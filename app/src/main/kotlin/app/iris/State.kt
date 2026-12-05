@@ -8,8 +8,13 @@ data class State(val stocks: List<String> = emptyList(), val stock: String = sto
     val aeLock: Boolean = false,
     val backlight: Boolean = false,
     val fade: Boolean = false,
-    val stopping: Boolean = false
+    val stopping: Boolean = false,
+    val zoom: Float = 0f,
+    val zoomDir: Int = 0
 )
+
+/** Power zoom speed in linear-zoom units per second. */
+const val ZOOM_PER_SECOND = 0.25f
 
 sealed interface Event {
     data class Permissions(val camera: Boolean, val mic: Boolean) : Event
@@ -20,6 +25,9 @@ sealed interface Event {
     data class Backlight(val on: Boolean) : Event
     data class Fade(val on: Boolean) : Event
     data object Stopping : Event
+    /** Power zoom button held: -1 wide, 1 tele, 0 released. */
+    data class ZoomHold(val dir: Int) : Event
+    data class ZoomTick(val seconds: Float) : Event
     data class SelectStock(val stock: String) : Event
 }
 
@@ -32,6 +40,8 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.Gate -> state.copy(gate = event.on)
     is Event.AeLock -> state.copy(aeLock = event.on)
     is Event.Backlight -> state.copy(backlight = event.on)
+    is Event.ZoomHold -> state.copy(zoomDir = event.dir)
+    is Event.ZoomTick -> state.copy(zoom = (state.zoom + state.zoomDir * ZOOM_PER_SECOND * event.seconds).coerceIn(0f, 1f))
     is Event.SelectStock -> state.copy(stock = event.stock)
 }
 

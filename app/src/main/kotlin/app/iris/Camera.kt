@@ -25,6 +25,8 @@ interface CameraSource {
     fun setAeLock(on: Boolean)
     /** +1 EV exposure compensation while on. */
     fun setBacklight(on: Boolean)
+    /** Linear zoom, 0 (wide) to 1 (tele). */
+    fun setLinearZoom(zoom: Float)
 }
 
 /** Back camera, 4:3 preview delivered as a [SurfaceRequest]. */
@@ -70,6 +72,10 @@ class CameraXSource(private val context: Context) : CameraSource {
         val ev = c.cameraInfo.exposureState
         val index = if (on) Math.round(1f / ev.exposureCompensationStep.toFloat()) else 0
         c.cameraControl.setExposureCompensationIndex(index.coerceIn(ev.exposureCompensationRange.lower, ev.exposureCompensationRange.upper))
+    }
+
+    override fun setLinearZoom(zoom: Float) {
+        camera?.cameraControl?.setLinearZoom(zoom)
     }
 
     override fun unbind() {
