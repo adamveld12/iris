@@ -47,3 +47,10 @@ private val NAMES = mapOf(
 
 /** Display name of a stock from its versioned id, without the version; the * marks "inspired by". Unknown stocks show their base id. */
 fun stockName(id: String): String = id.substringBefore('@').let { NAMES[it] ?: it }
+
+/** Colour and strength of the sprocket hole rim: orange on colour negative, white-grey on black and white, faint warm white on colour reversal. */
+fun rimColour(stock: StockInfo): FloatArray = when {
+    stock.negative -> floatArrayOf(0.9f, 0.405f, 0.09f)
+    stock.mono -> floatArrayOf(0.85f, 0.85f, 0.85f)
+    else -> floatArrayOf(0.5f, 0.46f, 0.4f)
+}

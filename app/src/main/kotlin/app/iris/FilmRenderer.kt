@@ -118,6 +118,7 @@ class FilmRenderer {
     private var grainUm = StockInfo(100).grainUm
     private var grainStops = StockInfo(100).grainStops
     private var mono = false
+    private var rim = rimColour(StockInfo(100))
     private val seed = java.util.Random().nextInt()
     /** Gate tilt for the session: about 0.3 degrees either way. */
     private val tilt = (if (seed % 2 == 0) 1f else -1f) * 0.0052f
@@ -197,6 +198,7 @@ class FilmRenderer {
         grainUm = stock.grainUm
         grainStops = stock.grainStops
         mono = stock.mono
+        rim = rimColour(stock)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
         GLES30.glTexImage3D(
@@ -410,6 +412,7 @@ class FilmRenderer {
         GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uFog"), 1, fx.fog, 0)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHair"), 2, fx.hair, 0)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHole"), 1, format.hole, 0)
+        GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uRim"), 1, rim, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 

@@ -86,6 +86,7 @@ uniform vec4 uFlare;
 uniform vec3 uFog;
 uniform vec4 uHair[2];
 uniform vec4 uHole;
+uniform vec3 uRim;
 in vec2 vP;
 out vec4 o;
 float hash(vec2 p) {
@@ -118,7 +119,7 @@ vec3 fade(vec3 c, float f) {
 // Film gate, attached to the (weaving) image at [gv]: slightly tilted, soft ragged-edged frame window with a bulging, darker right edge,
 // dark notches and clumps in the corners, the image spilling faintly past the edge, thin frame lines with slivers of the adjacent
 // frames above and below (the film stage has already processed them: [c] there is the neighbouring frame), and a left sprocket hole (sized and
-// placed per format) with a glowing orange rim; [px] is the output pixel height.
+// placed per format) with a crisp rim of the stock's colour [uRim] and a faint tight glow on the border; [px] is the output pixel height.
 vec2 gatePos(vec2 gv) {
     vec2 p = (gv - 0.5) * vec2(1.3333, 1.0);
     return vec2(cos(uTilt) * p.x - sin(uTilt) * p.y, sin(uTilt) * p.x + cos(uTilt) * p.y);
@@ -140,13 +141,14 @@ vec3 gate(vec3 c, vec2 gv, float px) {
     border = mix(border, c, sliverBand(p));
     border += c * 0.45 * exp(-max(sdw, 0.0) * 90.0);
     float sh = sdBox(p - vec2(uHole.x, 0.0) - vec2(0.0, sign(p.y) * uHole.y), uHole.zw, 0.2 * uHole.w);
-    border += vec3(1.0, 0.45, 0.1) * 0.5 * exp(-max(sh, 0.0) * 30.0);
+    border += uRim * 0.15 * exp(-max(sh, 0.0) * 180.0);
     float edge = smoothstep(-0.12, 0.0, sdw);
     c *= 1.0 - 0.3 * smoothstep(0.2, 0.5, p.x) * edge;
     c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
     c = mix(border, c, window);
-    c = mix(c, vec3(0.0), 1.0 - smoothstep(0.0, 0.003, sh));
-    return c + vec3(1.0, 0.45, 0.1) * 0.9 * (1.0 - smoothstep(0.0, 0.012, abs(sh + 0.005)));
+    c = mix(c, vec3(0.0), 1.0 - smoothstep(-0.5 * px, 0.5 * px, sh));
+    // Rim about 2.5 px wide just outside the hole edge, so the hole keeps its full size and stays pure black.
+    return c + uRim * (1.0 - smoothstep(0.9 * px, 1.6 * px, abs(sh - 1.25 * px))) * smoothstep(-0.5 * px, 0.5 * px, sh);
 }
 vec4 lowAt(vec2 p, float lod) {
     vec4 v = textureLod(uLow, p, lod);
