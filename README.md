@@ -22,11 +22,11 @@ The full list of looks and behaviours is in the [product requirements](docs/iris
 
 ## Privacy
 
-Iris requests the camera and microphone permissions. It has no internet permission, no accounts, no ads, no analytics and no crash reporting. Clips are written to your device and nothing leaves it.
+Iris requests the camera and microphone permissions. It has no internet permission, no accounts, no ads, no analytics and no crash reporting. Clips are written to your device and nothing leaves it. See the [privacy policy](docs/play-store/privacy-policy.md).
 
 ## Install
 
-Download the latest APK from [GitHub Releases](https://github.com/adamveld12/iris/releases) and install it. Requires Android 10 or newer and a device with OpenGL ES 3.0.
+Download the latest APK from [GitHub Releases](https://github.com/adamveld12/iris/releases) and install it. Requires Android 10 or newer and a device with OpenGL ES 3.0. Google Play preparation is covered in the [Play Store guide](docs/play-store/README.md).
 
 ## Development
 
@@ -68,7 +68,7 @@ lint-rules/      custom Android lint rules
 konsist/         architecture tests
 assets/          stock LUTs (assets/luts) and grain texture (assets/grain)
 tools/           lutgen and graingen asset generators
-docs/            product requirements
+docs/            product requirements, Play Store guide
 .github/         CI workflows
 mise.toml        tools and tasks
 ```
