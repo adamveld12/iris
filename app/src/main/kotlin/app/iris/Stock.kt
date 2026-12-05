@@ -1,17 +1,21 @@
 package app.iris
 
 /**
- * Per-stock facts that are not in its LUT: [speed] is the film speed (ISO); [monochrome] stocks bloom white instead of orange-red;
- * [negative] stocks (Vision3) show dirt on the film as white on the print, reversal stocks as dark.
+ * Per-stock facts that are not in its LUT: [speed] is the film speed (ISO); [negative] stocks (Vision3) show dirt on the film as
+ * white on the print, reversal stocks as dark; [halation] is the RGB fraction of light reflected back off the film base into each
+ * layer, spread over a Gaussian radius of [halationMm] mm (green layer; red is 1.4x, blue 0.7x).
  */
-data class StockInfo(val speed: Int, val monochrome: Boolean = false, val negative: Boolean = false)
+data class StockInfo(
+    val speed: Int, val negative: Boolean = false,
+    val halation: FloatArray = floatArrayOf(0.07f, 0.02f, 0.004f), val halationMm: Float = 0.04f
+)
 
 private val STOCKS = mapOf(
-    "vision3_50d" to StockInfo(50, negative = true),
-    "vision3_200t" to StockInfo(200, negative = true),
-    "vision3_500t" to StockInfo(500, negative = true),
+    "vision3_50d" to StockInfo(50, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f),
+    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f),
+    "vision3_500t" to StockInfo(500, true, floatArrayOf(0.13f, 0.04f, 0.008f), 0.045f),
     "ektachrome_100d" to StockInfo(100),
-    "tri_x" to StockInfo(400, true),
+    "tri_x" to StockInfo(400, halation = floatArrayOf(0.04f, 0.04f, 0.04f)),
     "kodachrome_inspired" to StockInfo(64)
 )
 

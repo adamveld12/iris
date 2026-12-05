@@ -104,7 +104,8 @@ class FilmRenderer {
     private var gain = 1f
     private var flare = FloatArray(3)
     private var negative = false
-    private var halTint = floatArrayOf(1f, 0.32f, 0.08f)
+    private var halation = StockInfo(100).halation
+    private var halationMm = StockInfo(100).halationMm
     private val seed = java.util.Random().nextInt()
     /** Gate tilt for the session: about 0.3 degrees either way. */
     private val tilt = (if (seed % 2 == 0) 1f else -1f) * 0.0052f
@@ -170,10 +171,11 @@ class FilmRenderer {
     /** Starts the fade to black; the caller stops encoding once it has finished. */
     fun fadeOut() = handler.post { fadeOutRequested = true }
 
-    /** Loads the stock's LUT and look: [StockInfo.monochrome] stocks bloom white, [StockInfo.negative] ones show dirt as white. */
+    /** Loads the stock's LUT and look: its halation, and [StockInfo.negative] stocks show dirt as white. */
     fun setLut(lut: Lut, stock: StockInfo) = handler.post {
         negative = stock.negative
-        halTint = if (stock.monochrome) floatArrayOf(1f, 1f, 1f) else floatArrayOf(1f, 0.32f, 0.08f)
+        halation = stock.halation
+        halationMm = stock.halationMm
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
         GLES30.glTexImage3D(
@@ -329,7 +331,6 @@ class FilmRenderer {
         val fx = frameFx(format, (timestamp * format.fps / 1_000_000_000L).toInt(), seed, negative)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uWeave"), fx.weaveX, fx.weaveY)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlicker"), fx.flicker)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHal"), format.halation)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFade"), format.fade)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGate"), if (gate) 1f else 0f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGain"), gain)
@@ -342,7 +343,10 @@ class FilmRenderer {
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uScratch"), 3, fx.scratches, 0)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTilt"), tilt)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uNegative"), if (negative) 1f else 0f)
-        GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uHalTint"), 1, halTint, 0)
+        GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uHalK"), 1, halation, 0)
+        // Blur radii in low-res texels: the stock's radius in mm of film, times the red, green and blue layer factors.
+        val texels = halationMm * format.pxPerMm / format.resDiv
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uHalSigma"), 1.4f * texels, texels, 0.7f * texels)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uFlare"), flare[0], flare[1], flare[2], format.flare)
         GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uFog"), 1, fx.fog, 0)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHair"), 2, fx.hair, 0)
