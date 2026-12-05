@@ -65,7 +65,6 @@ uniform float uGrainSize;
 uniform float uGrainStrength;
 uniform float uVig;
 uniform float uFlicker;
-uniform float uHal;
 uniform float uFade;
 uniform float uGate;
 uniform float uGain;
@@ -78,7 +77,8 @@ uniform float uDustSeed;
 uniform vec4 uScratch[3];
 uniform float uTilt;
 uniform float uNegative;
-uniform vec3 uHalTint;
+uniform vec3 uHalK;
+uniform vec3 uHalSigma;
 uniform vec4 uFlare;
 uniform vec3 uFog;
 uniform vec4 uHair[2];
@@ -136,17 +136,27 @@ vec3 gate(vec3 c, vec2 gv) {
     c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
     return mix(border, c, window);
 }
-// Upsample the low-res film image with a small tent so its pixels do not show as blocks.
+vec3 lowLin(vec2 p, float lod) {
+    vec3 v = textureLod(uLow, p, lod).rgb;
+    return uLinear > 0.5 ? v : pow(v, vec3(2.2));
+}
+// Upsample the low-res film image (scene-linear) with a small tent so its pixels do not show as blocks.
 vec3 film(vec2 p) {
     vec2 t = 0.5 / uLowSize;
-    return enc((textureLod(uLow, p + t, 0.0).rgb + textureLod(uLow, p - t, 0.0).rgb
-        + textureLod(uLow, p + vec2(t.x, -t.y), 0.0).rgb + textureLod(uLow, p + vec2(-t.x, t.y), 0.0).rgb) * 0.25);
+    return (lowLin(p + t, 0.0) + lowLin(p - t, 0.0) + lowLin(p + vec2(t.x, -t.y), 0.0) + lowLin(p + vec2(-t.x, t.y), 0.0)) * 0.25;
 }
-float lumAt(vec2 p, float lod) { return enc(dot(textureLod(uLow, p, lod).rgb, vec3(0.299, 0.587, 0.114))); }
-// Highlight bloom from two blurry mips of the low-res image (luminance threshold with a soft knee); the wider one counts more the brighter the highlight.
-float glowAt(vec2 p) {
-    float a = lumAt(p, 2.0);
-    return smoothstep(0.55, 0.95, a) + smoothstep(0.5, 0.95, lumAt(p, 4.0)) * smoothstep(0.5, 1.0, a);
+// Per-channel Gaussian of scene-linear light, sigma uHalSigma (low-res texels): four diagonal taps 0.6 sigma out per axis, each from the mip
+// whose blur (about 0.6 * 2^lod texels) supplies the remaining 0.8 sigma.
+vec3 halo(vec2 p) {
+    vec3 lod = log2(max(0.8 * uHalSigma, 0.6) / 0.6);
+    vec3 off = 0.6 * uHalSigma;
+    vec2 r = off.r / uLowSize, g = off.g / uLowSize, b = off.b / uLowSize;
+    vec3 h = vec3(0.0);
+    for (int k = 0; k < 4; k++) {
+        vec2 d = vec2(k < 2 ? -1.0 : 1.0, k % 2 == 0 ? -1.0 : 1.0);
+        h += vec3(lowLin(p + d * r, lod.r).r, lowLin(p + d * g, lod.g).g, lowLin(p + d * b, lod.b).b);
+    }
+    return h * 0.25;
 }
 // A soft disc with a slightly brighter rim, radius r (in height units) at ctr.
 float disc(vec2 ctr, float r) {
@@ -180,10 +190,11 @@ void main() {
     // Lateral colour fringing: R and B shift in opposite directions, growing towards the frame edges (fringe in 960x720 pixels).
     vec2 fo = uFringe * (vP - 0.5) * 2.0 / vec2(960.0, 720.0);
     vec3 c = vec3(film(p + fo + so).r, film(p + so).g, film(p - fo + so).b);
-    float glow = (glowAt(p + vec2(0.05, 0.04)) + glowAt(p + vec2(-0.05, 0.04))
-        + glowAt(p + vec2(0.05, -0.04)) + glowAt(p + vec2(-0.05, -0.04))) * 0.25;
+    // Halation: each channel's blurred light added back in linear light, normalised so grey stays grey.
+    c = (c + uHalK * halo(p + so)) / (1.0 + uHalK);
+    c = pow(max(c, 0.0), vec3(1.0 / 2.2));
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
-    c += glow * 0.45 * uHal * uHalTint + ghosts();
+    c += ghosts();
     c = fade(c, uFade);
     vec2 d = vP - 0.5;
     // Vignette follows the 4:3 frame: rounded-rect falloff, centred slightly off so the corners are uneven.
