@@ -20,10 +20,10 @@ import androidx.camera.core.SurfaceRequest
 private const val FILM_W = 960f
 private const val FILM_H = 720f
 
-/** The camera image is metered on a grid of this many cells, every [METER_EVERY]th frame. */
+/** The camera image is metered on a grid of this many cells, about every [METER_NANOS] of frame time. */
 private const val METER_W = 4
 private const val METER_H = 3
-private const val METER_EVERY = 2
+private const val METER_NANOS = 333_000_000L
 
 /** Camera orientation inputs that decide the frame rotation. */
 data class FrameOrientation(val cameraTransformApplied: Boolean, val rotationDegrees: Int, val displayRotationDegrees: Int)
@@ -74,7 +74,7 @@ class FilmRenderer {
     private var meterProgram = 0
     private var meterFbo = 0
     private var meterListener: ((FloatArray) -> Unit)? = null
-    private var frames = 0
+    private var lastMeterNanos = Long.MIN_VALUE / 2
     private val meterBytes = ByteBuffer.allocateDirect(METER_W * METER_H * 4)
     private var oesTex = 0
     private var lutTex = 0
@@ -232,7 +232,7 @@ class FilmRenderer {
         frameTransform(bufW, bufH, orientation, frameMatrix)
         EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
         renderLow()
-        if (++frames % METER_EVERY == 0) meter()
+        if (st.timestamp - lastMeterNanos >= METER_NANOS) { lastMeterNanos = st.timestamp; meter() }
         gain = 1f
         if (encSurface != EGL14.EGL_NO_SURFACE) {
             if (encStartNanos < 0) encStartNanos = st.timestamp
