@@ -17,23 +17,32 @@ uniform samplerExternalOES uCam;
 uniform mat4 uTex;
 uniform mat4 uFrame;
 uniform vec2 uLowSize;
+uniform float uLogInput;
 in vec2 vP;
 out vec4 o;
-vec3 cam(vec2 p) { return texture(uCam, (uTex * uFrame * vec4(p, 0.0, 1.0)).xy).rgb; }
+uniform float uLinear;
+"""+LOG_DECODE+"""// Camera output to scene-linear: log curve inverse, or the sRGB-ish gamma 2.2.
+vec3 cam(vec2 p) {
+    vec3 v = texture(uCam, (uTex * uFrame * vec4(p, 0.0, 1.0)).xy).rgb;
+    return uLogInput > 0.5 ? logDecode(v) : pow(v, vec3(2.2));
+}
 void main() {
     // Box-filter each low-res pixel from four sub-samples so decimating the camera image does not alias.
     vec2 q = 0.25 / uLowSize;
-    o = vec4((cam(vP + q) + cam(vP - q) + cam(vP + vec2(q.x, -q.y)) + cam(vP + vec2(-q.x, q.y))) * 0.25, 1.0);
+    vec3 lin = (cam(vP + q) + cam(vP - q) + cam(vP + vec2(q.x, -q.y)) + cam(vP + vec2(-q.x, q.y))) * 0.25;
+    // lowTex holds scene-linear light; the 8-bit fallback holds display values instead.
+    o = vec4(uLinear > 0.5 ? lin : pow(max(lin, 0.0), vec3(1.0 / 2.2)), 1.0);
 }"""
 
 /** Metering pass: mean luminance of each cell of a 4x3 grid, from a blurry mip of the low-res camera image. */
 internal const val FRAGMENT_METER = """#version 300 es
-precision mediump float;
+precision highp float;
 uniform sampler2D uLow;
 in vec2 vP;
 out vec4 o;
-void main() {
-    o = vec4(vec3(dot(textureLod(uLow, vP, 5.0).rgb, vec3(0.299, 0.587, 0.114))), 1.0);
+"""+ENCODE+"""void main() {
+    // Display-encoded luma of the blurry mip, so the exposure target (encoded 18% grey) is the same for either lowTex format.
+    o = vec4(vec3(enc(dot(textureLod(uLow, vP, 5.0).rgb, vec3(0.299, 0.587, 0.114)))), 1.0);
 }"""
 
 internal const val VERTEX = """#version 300 es
@@ -50,7 +59,7 @@ precision highp float;
 uniform sampler2D uLow;
 uniform highp sampler3D uLut;
 uniform vec2 uLowSize;
-uniform vec2 uWeave;
+"""+ENCODE+"""uniform vec2 uWeave;
 uniform float uLutSize;
 uniform float uGrainSize;
 uniform float uGrainStrength;
@@ -115,7 +124,7 @@ vec3 gate(vec3 c, vec2 gv) {
     float sdw = sdBox(p - vec2(bulge, 0.0), vec2(0.585, 0.42), 0.05) + rough;
     float window = 1.0 - smoothstep(-0.004, 0.007, sdw);
     vec3 border = vec3(0.025, 0.018, 0.012);
-    vec3 sliver = textureLod(uLow, vec2(gv.x, gv.y - sign(p.y) * 0.88), 0.0).rgb * vec3(0.5, 0.42, 0.33);
+    vec3 sliver = enc(textureLod(uLow, vec2(gv.x, gv.y - sign(p.y) * 0.88), 0.0).rgb) * vec3(0.5, 0.42, 0.33);
     float sy = a.y + (vnoise(vec2(p.x * 25.0, 3.0)) - 0.5) * 0.006;
     border = mix(border, sliver, smoothstep(0.446, 0.452, sy) * step(a.x, 0.585));
     border += c * 0.45 * exp(-max(sdw, 0.0) * 90.0);
@@ -130,10 +139,10 @@ vec3 gate(vec3 c, vec2 gv) {
 // Upsample the low-res film image with a small tent so its pixels do not show as blocks.
 vec3 film(vec2 p) {
     vec2 t = 0.5 / uLowSize;
-    return (textureLod(uLow, p + t, 0.0).rgb + textureLod(uLow, p - t, 0.0).rgb
-        + textureLod(uLow, p + vec2(t.x, -t.y), 0.0).rgb + textureLod(uLow, p + vec2(-t.x, t.y), 0.0).rgb) * 0.25;
+    return enc((textureLod(uLow, p + t, 0.0).rgb + textureLod(uLow, p - t, 0.0).rgb
+        + textureLod(uLow, p + vec2(t.x, -t.y), 0.0).rgb + textureLod(uLow, p + vec2(-t.x, t.y), 0.0).rgb) * 0.25);
 }
-float lumAt(vec2 p, float lod) { return dot(textureLod(uLow, p, lod).rgb, vec3(0.299, 0.587, 0.114)); }
+float lumAt(vec2 p, float lod) { return enc(dot(textureLod(uLow, p, lod).rgb, vec3(0.299, 0.587, 0.114))); }
 // Highlight bloom from two blurry mips of the low-res image (luminance threshold with a soft knee); the wider one counts more the brighter the highlight.
 float glowAt(vec2 p) {
     float a = lumAt(p, 2.0);
@@ -149,7 +158,7 @@ vec3 ghosts() {
     vec2 b = uFlare.xy;
     return (disc(vec2(1.0) - b, 0.1) * vec3(0.6, 0.25, 0.9) + disc(0.5 - (b - 0.5) * 0.45, 0.06) * vec3(0.2, 0.9, 0.4)) * (uFlare.z * uFlare.w * 0.1);
 }
-float lum(vec2 p) { return dot(textureLod(uLow, p, 0.0).rgb, vec3(0.299, 0.587, 0.114)); }
+float lum(vec2 p) { return enc(dot(textureLod(uLow, p, 0.0).rgb, vec3(0.299, 0.587, 0.114))); }
 // Split-image offset from the centre's sharpness: local contrast at the low-res pixel scale at four points near the centre.
 // Sharp centre -> large contrast -> offset 0 (the halves line up).
 float splitOffset() {

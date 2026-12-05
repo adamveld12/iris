@@ -43,6 +43,8 @@ interface CameraSource {
     fun setExposure(exposure: Exposure)
     /** Whether the lens focus distance can be set; valid once bound. */
     val manualFocus: Boolean
+    /** Whether the camera delivers log-encoded frames (see [logCurve]) rather than its normal output; valid once bound. */
+    val logEncoded: Boolean
     /** Switches autofocus off and focuses at [position]: 0 near to 1 infinity. */
     fun setFocus(position: Float)
 }
@@ -56,6 +58,8 @@ class CameraXSource(private val context: Context) : CameraSource {
     private var minDiopters = 0f
 
     override val manualFocus get() = minDiopters > 0f
+    override var logEncoded = false
+        private set
     override var exposureLimits: ExposureLimits? = null
         private set
 
@@ -83,9 +87,25 @@ class CameraXSource(private val context: Context) : CameraSource {
                 info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE),
                 info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)
             )
+            val points = (info.getCameraCharacteristic(CameraCharacteristics.TONEMAP_MAX_CURVE_POINTS) ?: 0).coerceAtMost(64)
+            logEncoded = points >= 2 && info.supports(CameraCharacteristics.TONEMAP_AVAILABLE_TONE_MAP_MODES, CameraMetadata.TONEMAP_MODE_CONTRAST_CURVE)
+            // Scene-linear capture: no ISP sharpening or noise reduction, and a log tone curve when the camera honours one.
+            val capture = mutableMapOf<CaptureRequest.Key<*>, Any>()
+            if (info.supports(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES, CameraMetadata.EDGE_MODE_OFF)) capture[CaptureRequest.EDGE_MODE] = CameraMetadata.EDGE_MODE_OFF
+            capture[CaptureRequest.NOISE_REDUCTION_MODE] =
+                if (info.supports(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES, CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)) CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL
+                else CameraMetadata.NOISE_REDUCTION_MODE_OFF
+            if (logEncoded) {
+                capture[CaptureRequest.TONEMAP_MODE] = CameraMetadata.TONEMAP_MODE_CONTRAST_CURVE
+                capture[CaptureRequest.TONEMAP_CURVE] = logCurve(points)
+            }
+            options(capture)
             onBound()
         }, ContextCompat.getMainExecutor(context))
     }
+
+    private fun Camera2CameraInfo.supports(key: CameraCharacteristics.Key<IntArray>, mode: Int) =
+        getCameraCharacteristic(key)?.contains(mode) == true
 
     override fun setRotation(rotation: Int) {
         preview?.targetRotation = rotation

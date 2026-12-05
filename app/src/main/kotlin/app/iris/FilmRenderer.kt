@@ -80,6 +80,8 @@ class FilmRenderer {
     private var lutTex = 0
     private var lowTex = 0
     private var lowFbo = 0
+    private var halfFloat = false
+    private var logInput = false
     private var lowW = 0
     private var lowH = 0
     private var lutSize = 0
@@ -125,6 +127,9 @@ class FilmRenderer {
         previewSurface = EGL14.eglCreateWindowSurface(display, config[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
         EGL14.eglMakeCurrent(display, previewSurface, previewSurface, context)
 
+        // Scene-linear lowTex needs half-float rendering; without it the low-res image holds display values (8-bit).
+        val extensions = GLES30.glGetString(GLES30.GL_EXTENSIONS).orEmpty()
+        halfFloat = "GL_EXT_color_buffer_half_float" in extensions || "GL_EXT_color_buffer_float" in extensions
         program = buildProgram(VERTEX, FRAGMENT)
         lowProgram = buildProgram(VERTEX_LOW, FRAGMENT_LOW)
         meterProgram = buildProgram(VERTEX, FRAGMENT_METER)
@@ -146,6 +151,9 @@ class FilmRenderer {
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         cameraTexture = SurfaceTexture(oesTex).apply { setOnFrameAvailableListener({ draw() }, handler) }
     }
+
+    /** Whether the camera frames are log-encoded ([logCurve]) rather than its normal sRGB-ish output. */
+    fun setLogInput(on: Boolean) = handler.post { logInput = on }
 
     fun setFormat(format: Format) = handler.post { this.format = format }
 
@@ -257,7 +265,7 @@ class FilmRenderer {
         if (w != lowW || h != lowH) {
             lowW = w; lowH = h
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, if (halfFloat) GLES30.GL_RGBA16F else GLES30.GL_RGBA8, w, h, 0, GLES30.GL_RGBA, if (halfFloat) GLES30.GL_HALF_FLOAT else GLES30.GL_UNSIGNED_BYTE, null)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
@@ -272,6 +280,8 @@ class FilmRenderer {
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(lowProgram, "uCam"), 0)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(lowProgram, "uLowSize"), w.toFloat(), h.toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(lowProgram, "uLogInput"), if (logInput) 1f else 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(lowProgram, "uLinear"), if (halfFloat) 1f else 0f)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(lowProgram, "uTex"), 1, false, texMatrix, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(lowProgram, "uFrame"), 1, false, frameMatrix, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
@@ -288,6 +298,7 @@ class FilmRenderer {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(meterProgram, "uLow"), 0)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(meterProgram, "uLinear"), if (halfFloat) 1f else 0f)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glReadPixels(0, 0, METER_W, METER_H, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, meterBytes)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -309,6 +320,7 @@ class FilmRenderer {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLow"), 0)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLut"), 1)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLinear"), if (halfFloat) 1f else 0f)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uLowSize"), lowW.toFloat(), lowH.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLutSize"), lutSize.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainSize"), format.grainSize)

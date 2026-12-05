@@ -17,7 +17,7 @@ data class ExposureLimits(val minIso: Int, val maxIso: Int, val minNanos: Long, 
 /** The camera runs at a fixed 30 fps, so an exposure can be at most one frame long. */
 const val FRAME_NANOS = 33_333_333L
 
-/** Gamma-encoded luma of 18% grey, the exposure target. */
+/** Gamma-encoded luma of 18% grey (0.18^(1/2.2)), the exposure target; the meter pass display-encodes the linear luma, so this holds for linear capture too. */
 private const val GREY_LUMA = 0.4586f
 private const val GAMMA = 2.2f
 

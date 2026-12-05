@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
         send(Event.Sensor(camera.exposureLimits))
         if (state.limits != null) camera.setExposure(state.exposure)
         send(Event.ManualFocus(camera.manualFocus))
+        renderer?.setLogInput(camera.logEncoded)
         renderer?.setSplit(state.manualFocus)
         if (state.manualFocus) camera.setFocus(state.focus)
         camera.setDaylight(state.filter85)
