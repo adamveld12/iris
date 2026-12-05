@@ -37,6 +37,10 @@ run = "./gradlew assembleDebug"
 description = "Build the release APK (signed when the IRIS_KEYSTORE_* env vars are set)"
 run = "./gradlew assembleRelease"
 
+[tasks."build:bundle"]
+description = "Build the release app bundle (signed when the IRIS_KEYSTORE_* env vars are set)"
+run = "./gradlew bundleRelease"
+
 [tasks."lint:ci"]
 description = "Lint the GitHub workflows"
 run = "actionlint"

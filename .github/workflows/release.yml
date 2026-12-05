@@ -68,11 +68,12 @@ jobs:
           done
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/iris-release.jks"
           export IRIS_KEYSTORE_FILE="$RUNNER_TEMP/iris-release.jks"
-          ./gradlew assembleRelease -PversionName="$VERSION" -PversionCode="$RUN_NUMBER"
+          ./gradlew assembleRelease bundleRelease -PversionName="$VERSION" -PversionCode="$RUN_NUMBER"
           mv app/build/outputs/apk/release/app-release.apk "iris-$VERSION.apk"
+          mv app/build/outputs/bundle/release/app-release.aab "iris-$VERSION.aab"
       - name: Release
         if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.ver.outputs.version }}
-        run: gh release create "v$VERSION" "iris-$VERSION.apk" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file changelog.md
+        run: gh release create "v$VERSION" "iris-$VERSION.apk" "iris-$VERSION.aab" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file changelog.md
