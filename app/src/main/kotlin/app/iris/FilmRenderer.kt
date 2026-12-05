@@ -34,6 +34,10 @@ uniform samplerExternalOES uCam;
 uniform highp sampler3D uLut;
 uniform float uLutSize;
 uniform float uTime;
+uniform float uGrainSize;
+uniform float uGrainStrength;
+uniform float uSoft;
+uniform float uVig;
 in vec2 vUv;
 in vec2 vP;
 out vec4 o;
@@ -43,12 +47,15 @@ float hash(vec2 p) {
     return fract((q.x + q.y) * q.z);
 }
 void main() {
-    vec3 c = texture(uCam, vUv).rgb;
+    vec2 o1 = vec2(uSoft * 0.002);
+    vec3 c = texture(uCam, vUv).rgb * 0.4
+        + (texture(uCam, vUv + o1).rgb + texture(uCam, vUv - o1).rgb
+        + texture(uCam, vUv + vec2(o1.x, -o1.y)).rgb + texture(uCam, vUv + vec2(-o1.x, o1.y)).rgb) * 0.15;
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
-    float g = hash(gl_FragCoord.xy * 0.5 + uTime * 61.0) - 0.5;
-    c += g * 0.10 * (1.0 - abs(dot(c, vec3(0.333)) - 0.5));
+    float g = hash(gl_FragCoord.xy / uGrainSize + uTime * 61.0) - 0.5;
+    c += g * uGrainStrength * (1.0 - abs(dot(c, vec3(0.333)) - 0.5));
     vec2 d = vP - 0.5;
-    c *= 1.0 - smoothstep(0.35, 0.8, length(d));
+    c *= 1.0 - uVig * smoothstep(0.35, 0.8, length(d));
     o = vec4(c, 1.0);
 }"""
 
@@ -98,6 +105,7 @@ class FilmRenderer {
     private var encSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var encStartNanos = -1L
     private var lastSlot = -1L
+    private var format = MM_16
 
     fun start(surface: Surface) = handler.post {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -126,6 +134,8 @@ class FilmRenderer {
         GLES30.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
         cameraTexture = SurfaceTexture(oesTex).apply { setOnFrameAvailableListener({ draw() }, handler) }
     }
+
+    fun setFormat(format: Format) = handler.post { this.format = format }
 
     fun setLut(lut: Lut) = handler.post {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
@@ -184,11 +194,11 @@ class FilmRenderer {
         frameTransform(bufW, bufH, rotation, frameMatrix)
         if (encSurface != EGL14.EGL_NO_SURFACE) {
             if (encStartNanos < 0) encStartNanos = st.timestamp
-            val slot = frameSlot(st.timestamp - encStartNanos)
+            val slot = frameSlot(st.timestamp - encStartNanos, format.fps)
             if (slot > lastSlot) {
                 lastSlot = slot
                 drawTo(encSurface, st.timestamp)
-                EGLExt.eglPresentationTimeANDROID(display, encSurface, slot * FRAME_NANOS)
+                EGLExt.eglPresentationTimeANDROID(display, encSurface, slot * 1_000_000_000L / format.fps)
                 EGL14.eglSwapBuffers(display, encSurface)
             }
         }
@@ -211,6 +221,10 @@ class FilmRenderer {
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLut"), 1)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLutSize"), lutSize.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTime"), (timestamp / 1e9 % 1000).toFloat())
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainSize"), format.grainSize)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainStrength"), format.grainStrength)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSoft"), format.softness)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVig"), format.vignette)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uFrame"), 1, false, frameMatrix, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
