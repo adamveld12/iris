@@ -7,7 +7,14 @@ import android.view.SurfaceView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -18,11 +25,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 
-private const val DEFAULT_STOCK = "vision3_50d@1"
-
 class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
+    private var renderer: FilmRenderer? = null
     private fun send(e: Event) { state = reduce(state, e) }
+    private fun loadLut() = parseCube(assets.open("luts/${state.stock}.cube").bufferedReader().readText())
 
     private val camera: CameraSource by lazy { CameraXSource(this) }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
@@ -31,11 +38,15 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        state = State(assets.list("luts")!!.filter { it.endsWith(".cube") }.map { it.removeSuffix(".cube") }.sorted())
         permission.launch(Manifest.permission.CAMERA)
         setContent {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 when (state.cameraGranted) {
-                    true -> Viewfinder()
+                    true -> {
+                        Viewfinder()
+                        StockPicker()
+                    }
                     false -> Text("Camera permission is required to use Iris.")
                     null -> Unit
                 }
@@ -43,19 +54,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @androidx.compose.runtime.Composable
+    @Composable
+    private fun BoxScope.StockPicker() = Row(
+        Modifier.align(Alignment.BottomCenter).padding(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        state.stocks.forEach { stock ->
+            FilterChip(
+                selected = stock == state.stock,
+                onClick = {
+                    send(Event.SelectStock(stock))
+                    renderer?.setLut(loadLut())
+                },
+                label = { Text(stock) }
+            )
+        }
+    }
+
+    @Composable
     private fun Viewfinder() = AndroidView(
         modifier = Modifier.aspectRatio(4f / 3f),
         factory = {
             SurfaceView(it).apply {
-                var renderer: FilmRenderer? = null
                 holder.addCallback(object : SurfaceHolder.Callback {
                     override fun surfaceCreated(h: SurfaceHolder) = Unit
                     override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) {
                         renderer?.release()
                         renderer = FilmRenderer().also { r ->
                             r.start(h.surface, w, ht)
-                            r.setLut(parseCube(assets.open("luts/$DEFAULT_STOCK.cube").bufferedReader().readText()))
+                            r.setLut(loadLut())
                             camera.bind(this@MainActivity, r::onSurfaceRequest)
                         }
                     }
