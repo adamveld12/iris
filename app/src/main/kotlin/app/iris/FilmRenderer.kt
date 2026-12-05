@@ -41,6 +41,9 @@ uniform float uSoft;
 uniform float uVig;
 uniform float uFlicker;
 uniform float uHal;
+uniform vec4 uLeak;
+uniform float uDust;
+uniform float uDustSeed;
 in vec2 vUv;
 in vec2 vP;
 out vec4 o;
@@ -61,6 +64,20 @@ void main() {
     c += dot(glow, vec3(0.333)) * 0.4 * uHal * vec3(1.0, 0.3, 0.08);
     vec2 d = vP - 0.5;
     c *= (1.0 - uVig * smoothstep(0.35, 0.8, length(d))) * uFlicker;
+    float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
+    c += mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z;
+    vec2 cell = floor(vP * vec2(24.0, 18.0));
+    vec2 cp = fract(vP * vec2(24.0, 18.0));
+    float dh = hash(cell + uDustSeed);
+    vec2 spot = 0.25 + 0.5 * vec2(hash(cell + uDustSeed + 7.0), hash(cell + uDustSeed + 13.0));
+    float speck = step(dh, 0.012 * uDust) * (1.0 - smoothstep(0.04, 0.1, length((cp - spot) * vec2(1.0, 1.33))));
+    c = mix(c, vec3(step(0.5, hash(cell + uDustSeed + 19.0))), speck * 0.7);
+    for (int k = 0; k < 2; k++) {
+        float sx = hash(vec2(float(k), uDustSeed));
+        float sy = hash(vec2(float(k) + 5.0, uDustSeed));
+        float on = step(hash(vec2(float(k) + 9.0, uDustSeed)), 0.25 * uDust) * step(vP.y, sy + 0.5) * step(sy - 0.3, vP.y);
+        c += on * 0.35 * (1.0 - smoothstep(0.0005, 0.0015, abs(vP.x - sx)));
+    }
     float g = hash(gl_FragCoord.xy / uGrainSize + uTime * 61.0) - 0.5;
     c += g * uGrainStrength * (1.0 - abs(dot(c, vec3(0.333)) - 0.5));
     o = vec4(c, 1.0);
@@ -237,6 +254,9 @@ class FilmRenderer {
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uWeave"), fx.weaveX, fx.weaveY)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlicker"), fx.flicker)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHal"), format.halation)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDust"), format.dust)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDustSeed"), fx.dustSeed)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uFrame"), 1, false, frameMatrix, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
