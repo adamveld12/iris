@@ -6,6 +6,7 @@ import kotlin.math.log2
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 /** Sensor sensitivity and exposure time requested from the camera. */
 data class Exposure(val iso: Int, val nanos: Long)
@@ -63,3 +64,24 @@ fun nextExposure(cur: Exposure, luma: Float, compensation: Float, locked: Boolea
     return if (iso >= limits.minIso) Exposure(iso.coerceAtMost(limits.maxIso), nanos)
     else Exposure(limits.minIso, (budget / limits.minIso).toLong().coerceIn(limits.minNanos, nanos))
 }
+
+/** The scene's EV at ISO 100 as the camera should meter it: from the applied exposure plus what is left of the exposure error. */
+fun meterEv100(exposure: Exposure, limits: ExposureLimits, luma: Float, compensation: Float): Float =
+    log2(limits.aperture * limits.aperture / (exposure.nanos / 1e9f)) - log2(exposure.iso / 100f) + exposureErrorEv(luma, compensation)
+
+/** The f-number a film camera with a [shutterSeconds] shutter and [speed] film would set for [ev100]. */
+fun fNumber(ev100: Float, shutterSeconds: Float, speed: Int): Float = sqrt(2f.pow(ev100) * shutterSeconds * speed / 100f)
+
+private const val F_MIN = 1.2f
+private const val F_MAX = 22f
+
+/** Share of the needle track taken by each red zone beyond the scale ends. */
+const val NEEDLE_RED = 0.1f
+
+/** Needle position 0..1 on the track for f-number [n]: f/1.2 to f/22 on a log scale between two red zones. */
+fun needleFraction(n: Float): Float = (NEEDLE_RED + (1f - 2f * NEEDLE_RED) * log2(n / F_MIN) / log2(F_MAX / F_MIN)).coerceIn(0f, 1f)
+
+/** Needle position for [state]; rests at the centre without a manual sensor. */
+fun needlePosition(state: State): Float = state.limits?.let {
+    needleFraction(fNumber(meterEv100(state.exposure, it, state.luma, compensationEv(state)), state.format.shutterSeconds, stockInfo(state.stock).speed))
+} ?: 0.5f
