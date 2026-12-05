@@ -17,6 +17,7 @@ import androidx.camera.core.SurfaceRequest
 private const val VERTEX = """#version 300 es
 uniform mat4 uTex;
 uniform mat4 uFrame;
+uniform vec2 uWeave;
 out vec2 vUv;
 out vec2 vP;
 const vec2 P[4] = vec2[](vec2(-1,-1), vec2(1,-1), vec2(-1,1), vec2(1,1));
@@ -24,7 +25,7 @@ void main() {
     vec2 p = P[gl_VertexID];
     vP = p * 0.5 + 0.5;
     gl_Position = vec4(p, 0, 1);
-    vUv = (uTex * uFrame * vec4(vP, 0, 1)).xy;
+    vUv = (uTex * uFrame * vec4(vP + uWeave, 0, 1)).xy;
 }"""
 
 private const val FRAGMENT = """#version 300 es
@@ -38,6 +39,7 @@ uniform float uGrainSize;
 uniform float uGrainStrength;
 uniform float uSoft;
 uniform float uVig;
+uniform float uFlicker;
 in vec2 vUv;
 in vec2 vP;
 out vec4 o;
@@ -52,10 +54,10 @@ void main() {
         + (texture(uCam, vUv + o1).rgb + texture(uCam, vUv - o1).rgb
         + texture(uCam, vUv + vec2(o1.x, -o1.y)).rgb + texture(uCam, vUv + vec2(-o1.x, o1.y)).rgb) * 0.15;
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
+    vec2 d = vP - 0.5;
+    c *= (1.0 - uVig * smoothstep(0.35, 0.8, length(d))) * uFlicker;
     float g = hash(gl_FragCoord.xy / uGrainSize + uTime * 61.0) - 0.5;
     c += g * uGrainStrength * (1.0 - abs(dot(c, vec3(0.333)) - 0.5));
-    vec2 d = vP - 0.5;
-    c *= 1.0 - uVig * smoothstep(0.35, 0.8, length(d));
     o = vec4(c, 1.0);
 }"""
 
@@ -106,6 +108,7 @@ class FilmRenderer {
     private var encStartNanos = -1L
     private var lastSlot = -1L
     private var format = MM_16
+    private val seed = java.util.Random().nextInt()
 
     fun start(surface: Surface) = handler.post {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -225,6 +228,9 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainStrength"), format.grainStrength)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSoft"), format.softness)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVig"), format.vignette)
+        val fx = frameFx(format, (timestamp * format.fps / 1_000_000_000L).toInt(), seed)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uWeave"), fx.weaveX, fx.weaveY)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlicker"), fx.flicker)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uFrame"), 1, false, frameMatrix, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
