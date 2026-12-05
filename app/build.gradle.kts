@@ -11,8 +11,8 @@ android {
         applicationId = "app.iris"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1"
+        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
+        versionName = (findProperty("versionName") as String?) ?: "0.1"
     }
     sourceSets["main"].assets.srcDir("../assets")
     androidResources { ignoreAssetsPattern = "params" }
