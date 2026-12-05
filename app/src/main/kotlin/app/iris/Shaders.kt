@@ -208,7 +208,7 @@ float gateHair(vec2 fp, float px) {
     for (int i = 1; i <= 32; i++) { // loops form when the radius exceeds the advance per radian
         float u = float(i) / 32.0;
         float t = u * th;
-        vec2 cur = vec2(v * t - r * (sin(t + ph) - sin(ph)), r * (cos(ph) - cos(t + ph)) + 0.05 * sin(2.5 * u + ph));
+        vec2 cur = vec2(v * t - r * (sin(t + ph) - sin(ph)), r * (cos(ph) - cos(t + ph)) + 0.05 * (sin(2.5 * u + ph) - sin(ph)));
         vec2 e = cur - prev;
         float h = clamp(dot(q - prev, e) / dot(e, e), 0.0, 1.0);
         float d = length(q - prev - e * h);
