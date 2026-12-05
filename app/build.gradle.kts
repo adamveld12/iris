@@ -56,8 +56,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    // The design system rules stay off until the screens move onto :designsystem (PR 3 of the stack); they flag the material3 screens as they are.
-    lint { disable += listOf("RawMaterialComponent", "HardcodedColor", "HardcodedDimension", "RawTextStyle") }
 }
 
 dependencies {

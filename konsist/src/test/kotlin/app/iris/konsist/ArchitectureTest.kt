@@ -26,7 +26,7 @@ class ArchitectureTest {
     @Test
     fun `molecules do not depend on organisms`() = noImports("molecules", "organisms")
 
-    /** Screens live in `app.iris.ui`, which the screen migration (PR 3) creates; until then this has nothing to check. */
+    /** Screens live in `app.iris.ui`. */
     @Test
     fun `ui imports no material3`() {
         Konsist.scopeFromDirectory("app/src/main").files.withPackage("app.iris.ui..")

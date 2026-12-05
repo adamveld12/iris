@@ -24,7 +24,7 @@
 - Purity is strict everywhere, including UI: state changes go through pure reducers (`(State, Event) -> State`, MVI-style). Activities, ViewModels and Composables only wire events to reducers and services.
 
 ## Design system
-- UI components come from `:designsystem` (tokens, then `atoms`, `molecules`, `organisms`). Screens in `:app` compose those only: no material3, and no hard-coded `Color`, `dp` or `sp`. Use `Iris.colors/typography/spacing/sizes`. Lint and the Konsist tests enforce this. Until the screens move over (PR 3 of the design system stack) the lint rules are disabled in `:app` and the Konsist check covers the not-yet-existing `app.iris.ui` package.
+- UI components come from `:designsystem` (tokens, then `atoms`, `molecules`, `organisms`). Screens in `:app` compose those only: no material3, and no hard-coded `Color`, `dp` or `sp`. Use `Iris.colors/typography/spacing/sizes`. Lint and the Konsist tests enforce this. Screen composables live in `app.iris.ui`.
 - New components: `I` prefix, in the package for their level. Lower levels never import higher ones. Give each a `<Name>States` `@Preview` + `@ShowkaseComposable` (or `@PreviewedBy("<Name>States")` when a preview can't call it directly, e.g. dialogs).
 - Icons are hand-drawn vectors named `iris_ic_*` in `:designsystem`.
 - Check with `mise run check` (builds, lint, Konsist) and `mise run screenshot:verify`. After an intended visual change, run `mise run screenshot:record` and commit the goldens. Browse components in a debug build: launch the "Iris catalog" launcher entry.
