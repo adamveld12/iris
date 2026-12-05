@@ -67,6 +67,8 @@ uniform vec4 uLeak;
 uniform float uDust;
 uniform float uDustSeed;
 uniform vec4 uScratch[3];
+uniform float uTilt;
+uniform vec4 uHair[2];
 in vec2 vP;
 out vec4 o;
 float hash(vec2 p) {
@@ -94,16 +96,29 @@ vec3 fade(vec3 c, float f) {
     vec3 lift = f * vec3(0.075, 0.065, 0.055);
     return lift + c * (1.0 - lift);
 }
-// Super 8 gate: dark film border, rounded frame window, a glowing-rimmed sprocket hole and slivers of the neighbouring frames.
-vec3 gate(vec3 c) {
-    vec2 p = (vP - 0.5) * vec2(1.3333, 1.0);
-    float window = 1.0 - smoothstep(-0.001, 0.002, sdBox(p, vec2(0.585, 0.42), 0.05));
+// Film gate, attached to the (weaving) image at [gv]: slightly tilted, soft ragged-edged frame window with a bulging, darker right edge,
+// dark notches and clumps in the corners, the image spilling faintly past the edge, thin frame lines with slivers of the adjacent
+// frames above and below, and a left sprocket hole with a glowing orange rim that bleeds onto the border.
+vec3 gate(vec3 c, vec2 gv) {
+    vec2 p = (gv - 0.5) * vec2(1.3333, 1.0);
+    p = vec2(cos(uTilt) * p.x - sin(uTilt) * p.y, sin(uTilt) * p.x + cos(uTilt) * p.y);
+    vec2 a = abs(p);
+    float corner = smoothstep(0.55, 1.0, a.x / 0.585) * smoothstep(0.55, 1.0, a.y / 0.42);
+    float rough = (vnoise(p * 18.0) - 0.5) * 0.008 + (vnoise(p * 70.0) - 0.5) * 0.03 * corner;
+    float bulge = smoothstep(0.0, 0.4, p.x) * 0.014 * (1.0 - 4.0 * p.y * p.y);
+    float sdw = sdBox(p - vec2(bulge, 0.0), vec2(0.585, 0.42), 0.05) + rough;
+    float window = 1.0 - smoothstep(-0.004, 0.007, sdw);
     vec3 border = vec3(0.025, 0.018, 0.012);
-    vec3 sliver = textureLod(uLow, vec2(vP.x, vP.y - sign(p.y) * 0.88), 0.0).rgb * vec3(0.5, 0.42, 0.33);
-    border = mix(border, sliver, step(0.434, abs(p.y)) * step(abs(p.x), 0.585));
+    vec3 sliver = textureLod(uLow, vec2(gv.x, gv.y - sign(p.y) * 0.88), 0.0).rgb * vec3(0.5, 0.42, 0.33);
+    float sy = a.y + (vnoise(vec2(p.x * 25.0, 3.0)) - 0.5) * 0.006;
+    border = mix(border, sliver, smoothstep(0.446, 0.452, sy) * step(a.x, 0.585));
+    border += c * 0.45 * exp(-max(sdw, 0.0) * 90.0);
     float sh = sdBox(p - vec2(-0.625, 0.0), vec2(0.018, 0.028), 0.008);
     border = mix(border, vec3(0.0), 1.0 - smoothstep(0.0, 0.002, sh));
-    border += vec3(1.0, 0.45, 0.1) * (0.9 * (1.0 - smoothstep(0.0, 0.005, abs(sh + 0.002))) + 0.35 * exp(-max(sh, 0.0) * 120.0));
+    border += vec3(1.0, 0.45, 0.1) * (0.9 * (1.0 - smoothstep(0.0, 0.005, abs(sh + 0.002))) + 0.5 * exp(-max(sh, 0.0) * 90.0));
+    float edge = smoothstep(-0.12, 0.0, sdw);
+    c *= 1.0 - 0.3 * smoothstep(0.2, 0.5, p.x) * edge;
+    c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
     return mix(border, c, window);
 }
 // Upsample the low-res film image with a small tent so its pixels do not show as blocks.
@@ -182,7 +197,18 @@ void main() {
         float hair = on * step(0.0, u) * step(u, len) * (1.0 - smoothstep(px * 0.4, px * 1.2, abs(v)));
         c = mix(c, vec3(0.0), hair * 0.75);
     }
-    if (uGate > 0.5) c = gate(c);
+    if (uGate > 0.5) c = gate(c, vP + uWeave);
+    { // hair in the gate: a long thin curly hair that stays put for seconds; signed strength is light (+) or dark (-)
+        vec2 hq = (vP + uWeave - uHair[0].xy) * vec2(1.3333, 1.0);
+        vec2 hd = vec2(cos(uHair[0].z), sin(uHair[0].z));
+        float u = dot(hq, hd);
+        float v = dot(hq, vec2(-hd.y, hd.x));
+        float fv = uHair[1].z * sin(u * uHair[1].w + uHair[1].y);
+        float slope = uHair[1].z * uHair[1].w * cos(u * uHair[1].w + uHair[1].y);
+        float taper = smoothstep(0.0, 0.02, u) * (1.0 - smoothstep(uHair[0].w - 0.02, uHair[0].w, u));
+        float hair = step(0.0, u) * step(u, uHair[0].w) * taper * (1.0 - smoothstep(px * 0.5, px * 1.5, abs(v - fv) / sqrt(1.0 + slope * slope)));
+        c = mix(c, vec3(step(0.0, uHair[1].x)), abs(uHair[1].x) * hair);
+    }
     // Grain: clumpy value noise at grain scale, partly independent per channel, weaker in highlights.
     vec2 gp = vP * vec2(960.0, 720.0) / uGrainSize + vec2(hash(vec2(uDustSeed, 1.0)), hash(vec2(uDustSeed, 2.0))) * 100.0;
     float gl = vnoise(gp) * 0.65 + vnoise(gp * 2.1 + 9.0) * 0.35;

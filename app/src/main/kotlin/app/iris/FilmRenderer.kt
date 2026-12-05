@@ -101,6 +101,8 @@ class FilmRenderer {
     private var fadeOutNanos = -1L
     private var gain = 1f
     private val seed = java.util.Random().nextInt()
+    /** Gate tilt for the session: about 0.3 degrees either way. */
+    private val tilt = (if (seed % 2 == 0) 1f else -1f) * 0.0052f
 
     fun start(surface: Surface) = handler.post {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
@@ -318,6 +320,8 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDust"), format.dust)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDustSeed"), fx.dustSeed)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uScratch"), 3, fx.scratches, 0)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTilt"), tilt)
+        GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHair"), 2, fx.hair, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
