@@ -40,6 +40,7 @@ uniform float uGrainStrength;
 uniform float uSoft;
 uniform float uVig;
 uniform float uFlicker;
+uniform float uHal;
 in vec2 vUv;
 in vec2 vP;
 out vec4 o;
@@ -53,7 +54,11 @@ void main() {
     vec3 c = texture(uCam, vUv).rgb * 0.4
         + (texture(uCam, vUv + o1).rgb + texture(uCam, vUv - o1).rgb
         + texture(uCam, vUv + vec2(o1.x, -o1.y)).rgb + texture(uCam, vUv + vec2(-o1.x, o1.y)).rgb) * 0.15;
+    vec2 h = vec2(0.012, 0.016);
+    vec3 glow = max(texture(uCam, vUv + h).rgb - 0.7, 0.0) + max(texture(uCam, vUv - h).rgb - 0.7, 0.0)
+        + max(texture(uCam, vUv + vec2(h.x, -h.y)).rgb - 0.7, 0.0) + max(texture(uCam, vUv + vec2(-h.x, h.y)).rgb - 0.7, 0.0);
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
+    c += dot(glow, vec3(0.333)) * 0.4 * uHal * vec3(1.0, 0.3, 0.08);
     vec2 d = vP - 0.5;
     c *= (1.0 - uVig * smoothstep(0.35, 0.8, length(d))) * uFlicker;
     float g = hash(gl_FragCoord.xy / uGrainSize + uTime * 61.0) - 0.5;
@@ -231,6 +236,7 @@ class FilmRenderer {
         val fx = frameFx(format, (timestamp * format.fps / 1_000_000_000L).toInt(), seed)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uWeave"), fx.weaveX, fx.weaveY)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlicker"), fx.flicker)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHal"), format.halation)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uFrame"), 1, false, frameMatrix, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
