@@ -88,6 +88,7 @@ class FilmRenderer {
     private var grainTex = 0
     private var lowTex = 0
     private var lowFbo = 0
+    private var filmFbo = 0
     private var halfFloat = false
     private var logInput = false
     private var lowW = 0
@@ -145,16 +146,22 @@ class FilmRenderer {
         program = buildProgram(VERTEX, FRAGMENT)
         lowProgram = buildProgram(VERTEX_LOW, FRAGMENT_LOW)
         meterProgram = buildProgram(VERTEX, FRAGMENT_METER)
-        val t = IntArray(5)
-        GLES30.glGenTextures(5, t, 0)
+        val t = IntArray(6)
+        GLES30.glGenTextures(6, t, 0)
         oesTex = t[0]; lutTex = t[1]; lowTex = t[2]; grainTex = t[4]
+        val filmTex = t[5]
         val meterTex = t[3]
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, meterTex)
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, METER_W, METER_H, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_NEAREST)
         GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_NEAREST)
-        GLES30.glGenFramebuffers(2, t, 0)
-        lowFbo = t[0]; meterFbo = t[1]
+        // The shaded film frame while recording: drawn once, then copied to the encoder and the viewfinder.
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, filmTex)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, VIDEO_W, VIDEO_H, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+        GLES30.glGenFramebuffers(3, t, 0)
+        lowFbo = t[0]; meterFbo = t[1]; filmFbo = t[2]
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, filmFbo)
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, filmTex, 0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, meterFbo)
         GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, meterTex, 0)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
@@ -269,6 +276,7 @@ class FilmRenderer {
         renderLow()
         if (st.timestamp - lastMeterNanos >= METER_NANOS) { lastMeterNanos = st.timestamp; meter() }
         gain = 1f
+        var shaded = false
         if (encSurface != EGL14.EGL_NO_SURFACE) {
             if (encStartNanos < 0) encStartNanos = st.timestamp
             if (fadeOutRequested && fadeOutNanos < 0) fadeOutNanos = st.timestamp
@@ -276,13 +284,29 @@ class FilmRenderer {
             val slot = frameSlot(st.timestamp - encStartNanos, format.fps)
             if (slot > lastSlot) {
                 lastSlot = slot
-                drawTo(encSurface, st.timestamp, false)
+                if (split) drawTo(encSurface, st.timestamp, false) // the focus aid is viewfinder-only, so it needs its own pass
+                else { shadeToFilm(st.timestamp); blitTo(encSurface); shaded = true }
                 EGLExt.eglPresentationTimeANDROID(display, encSurface, slot * 1_000_000_000L / format.fps)
                 EGL14.eglSwapBuffers(display, encSurface)
             }
         }
-        drawTo(previewSurface, st.timestamp, true)
+        if (shaded) blitTo(previewSurface) else drawTo(previewSurface, st.timestamp, true)
         EGL14.eglSwapBuffers(display, previewSurface)
+    }
+
+    private fun shadeToFilm(timestamp: Long) {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, filmFbo)
+        shade(VIDEO_W, VIDEO_H, timestamp, false)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+    }
+
+    /** Copies the shaded film frame to [surface] (same [VIDEO_W]x[VIDEO_H] size), leaving it current. */
+    private fun blitTo(surface: EGLSurface) {
+        EGL14.eglMakeCurrent(display, surface, surface, context)
+        GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, filmFbo)
+        GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, 0)
+        GLES30.glBlitFramebuffer(0, 0, VIDEO_W, VIDEO_H, 0, 0, VIDEO_W, VIDEO_H, GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_NEAREST)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
     }
 
     /** Renders the camera image into the low-res film texture (and its mips) shared by the preview and encoder passes. */
@@ -339,7 +363,12 @@ class FilmRenderer {
         val size = IntArray(2)
         EGL14.eglQuerySurface(display, surface, EGL14.EGL_WIDTH, size, 0)
         EGL14.eglQuerySurface(display, surface, EGL14.EGL_HEIGHT, size, 1)
-        GLES30.glViewport(0, 0, size[0], size[1])
+        shade(size[0], size[1], timestamp, preview)
+    }
+
+    /** Runs the film shader over a [w]x[h] viewport into the framebuffer that is bound. */
+    private fun shade(w: Int, h: Int, timestamp: Long, preview: Boolean) {
+        GLES30.glViewport(0, 0, w, h)
         GLES30.glUseProgram(program)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
