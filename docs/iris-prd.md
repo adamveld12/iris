@@ -114,7 +114,7 @@ A stock edit is a user-made adjustment over one shipped stock. It applies in the
 ## 7. Edge Cases
 | Case | Expected behavior |
 |---|---|
-| App killed / crash mid-clip | The clip recorded so far is finalized and kept if possible |
+| App killed / crash mid-clip | The clip in progress is lost (accepted); clips already saved are unaffected |
 | Call or app backgrounded while recording | Current clip stops cleanly and is saved |
 | Low storage | Warn before recording; stop the clip cleanly if storage runs out |
 | Overheating | First reduce effect quality; if it keeps getting hotter, stop recording with a message |
@@ -133,7 +133,7 @@ A stock edit is a user-made adjustment over one shipped stock. It applies in the
 ## 9. Success Metrics
 - Recorded video holds 18/24 fps with no dropped output frames on mid-range devices.
 - Crash-free users ≥ 99.5%, measured via Play Console Android vitals.
-- Zero clips lost to crashes/backgrounding.
+- Zero clips lost to backgrounding or calls (a crash mid-clip may lose that clip).
 
 ## 10. Legal
 - Stock names (Vision3, Ektachrome, Tri-X, Kodachrome) are Kodak trademarks; they are used with a disclaimer, the same approach as VintageCrop. Risk: a complaint or takedown. Mitigation: be ready to rename them.
