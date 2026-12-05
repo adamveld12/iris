@@ -3,20 +3,23 @@ package app.iris
 /**
  * Per-stock facts that are not in its LUT: [speed] is the film speed (ISO); [negative] stocks (Vision3) show dirt on the film as
  * white on the print, reversal stocks as dark; [halation] is the RGB fraction of light reflected back off the film base into each
- * layer, spread over a Gaussian radius of [halationMm] mm (green layer; red is 1.4x, blue 0.7x).
+ * layer, spread over a Gaussian radius of [halationMm] mm (green layer; red is 1.4x, blue 0.7x). [grainUm] is the grain cell size on the
+ * film in micrometres and [grainStops] the grain noise sigma in stops of exposure at mid-grey (starting estimates); a [mono] stock has
+ * one grain pattern for all three channels.
  */
 data class StockInfo(
     val speed: Int, val negative: Boolean = false,
-    val halation: FloatArray = floatArrayOf(0.07f, 0.02f, 0.004f), val halationMm: Float = 0.04f
+    val halation: FloatArray = floatArrayOf(0.07f, 0.02f, 0.004f), val halationMm: Float = 0.04f,
+    val grainUm: Float = 8f, val grainStops: Float = 0.07f, val mono: Boolean = false
 )
 
 private val STOCKS = mapOf(
-    "vision3_50d" to StockInfo(50, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f),
-    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f),
-    "vision3_500t" to StockInfo(500, true, floatArrayOf(0.13f, 0.04f, 0.008f), 0.045f),
-    "ektachrome_100d" to StockInfo(100),
-    "tri_x" to StockInfo(400, halation = floatArrayOf(0.04f, 0.04f, 0.04f)),
-    "kodachrome_inspired" to StockInfo(64)
+    "vision3_50d" to StockInfo(50, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 6f, 0.06f),
+    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 8f, 0.08f),
+    "vision3_500t" to StockInfo(500, true, floatArrayOf(0.13f, 0.04f, 0.008f), 0.045f, 10f, 0.11f),
+    "ektachrome_100d" to StockInfo(100, grainUm = 7f, grainStops = 0.07f),
+    "tri_x" to StockInfo(400, halation = floatArrayOf(0.04f, 0.04f, 0.04f), grainUm = 12f, grainStops = 0.12f, mono = true),
+    "kodachrome_inspired" to StockInfo(64, grainUm = 5f, grainStops = 0.05f)
 )
 
 /** Facts about a stock from its versioned id such as `vision3_500t@1`; unknown stocks count as ISO 100. */

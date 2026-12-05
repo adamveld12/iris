@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.res.Configuration
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import java.nio.ByteBuffer
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.widget.Toast
@@ -83,6 +84,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun loadLut() = parseCube(assets.open("luts/${state.stock}.cube").bufferedReader().readText())
+
+    private fun loadGrain() = assets.open("grain/grain.rgb").use { it.readBytes().let { b -> ByteBuffer.allocateDirect(b.size).put(b).position(0) as ByteBuffer } }
 
     private val recorder by lazy { ClipRecorder(cacheDir, MediaStoreClipStore(contentResolver)) }
     private val camera: CameraSource by lazy { CameraXSource(this) }
@@ -333,6 +336,7 @@ class MainActivity : ComponentActivity() {
                         renderer = FilmRenderer().also { r ->
                             r.start(h.surface)
                             r.setLut(loadLut(), stockInfo(state.stock))
+                            r.setGrain(loadGrain())
                             r.setFormat(state.format)
                             r.setGate(state.gate)
                             r.setFade(state.fade)

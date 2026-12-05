@@ -3,6 +3,8 @@ package app.iris
 /** Per-frame random effect values, a pure function of the frame index and session seed. */
 data class FrameFx(val weaveX: Float, val weaveY: Float, val flicker: Float,
     val leakDirX: Float, val leakDirY: Float, val leakIntensity: Float, val leakHue: Float, val dustSeed: Float,
+    /** Grain texture lookup as (offset x, y in texels, cos, sin of a quarter-turn rotation). */
+    val grain: FloatArray,
     /** Three scratch slots as (x, signed opacity, y start, y end); opacity 0 when a slot is off. */
     val scratches: FloatArray,
     /** Exposure drift as (gradient dir x, dir y, gradient strength, overall level). */
@@ -103,6 +105,12 @@ fun flareSpot(grid: FloatArray): FloatArray {
     return if (weight == 0f) FloatArray(3) else floatArrayOf(x / weight, y / weight, ((grid.max() - FLARE_THRESHOLD) / (1f - FLARE_THRESHOLD)).coerceIn(0f, 1f))
 }
 
+/** A new grain lookup every frame: random offset into the tiling texture and a random quarter-turn, so the tiling is never visible. */
+private fun grainFx(frame: Int, seed: Int): FloatArray {
+    val turn = (hash(frame, seed + 33) * 4).toInt() * Math.PI / 2
+    return floatArrayOf(hash(frame, seed + 31) * 256f, hash(frame, seed + 32) * 256f, Math.cos(turn).toFloat(), Math.sin(turn).toFloat())
+}
+
 fun frameFx(format: Format, frame: Int, seed: Int, negative: Boolean): FrameFx {
     // Weave: slow drift plus a little per-frame jitter, in output-frame uv units.
     fun weave(axis: Int) = ((smoothNoise(frame / 6f, seed + axis) - 0.5f) * 1.4f + (hash(frame, seed + axis + 10) - 0.5f) * 0.6f) * format.weave
@@ -117,6 +125,7 @@ fun frameFx(format: Format, frame: Int, seed: Int, negative: Boolean): FrameFx {
         weave(1), weave(2), 1f + (hash(frame, seed + 3) - 0.5f) * 2f * format.flicker,
         Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
         env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f,
+        grainFx(frame, seed),
         scratches(format, frame, seed), drift(format, frame, seed), gateHair(format, frame.toFloat() / format.fps, seed, negative),
         edgeFog(format, frame.toFloat() / format.fps, seed)
     )

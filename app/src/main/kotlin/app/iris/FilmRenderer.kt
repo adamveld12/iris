@@ -16,6 +16,9 @@ import android.view.Surface
 import java.nio.ByteBuffer
 import androidx.camera.core.SurfaceRequest
 
+/** Side of the grain texture in texels. */
+const val GRAIN_SIZE = 256
+
 /** Film resolution before [Format.resDiv]; the camera image is rendered at this size divided by it. */
 private const val FILM_W = 960f
 private const val FILM_H = 720f
@@ -82,6 +85,7 @@ class FilmRenderer {
     private val meterBytes = ByteBuffer.allocateDirect(METER_W * METER_H * 4)
     private var oesTex = 0
     private var lutTex = 0
+    private var grainTex = 0
     private var lowTex = 0
     private var lowFbo = 0
     private var halfFloat = false
@@ -110,6 +114,9 @@ class FilmRenderer {
     private var negative = false
     private var halation = StockInfo(100).halation
     private var halationMm = StockInfo(100).halationMm
+    private var grainUm = StockInfo(100).grainUm
+    private var grainStops = StockInfo(100).grainStops
+    private var mono = false
     private val seed = java.util.Random().nextInt()
     /** Gate tilt for the session: about 0.3 degrees either way. */
     private val tilt = (if (seed % 2 == 0) 1f else -1f) * 0.0052f
@@ -138,9 +145,9 @@ class FilmRenderer {
         program = buildProgram(VERTEX, FRAGMENT)
         lowProgram = buildProgram(VERTEX_LOW, FRAGMENT_LOW)
         meterProgram = buildProgram(VERTEX, FRAGMENT_METER)
-        val t = IntArray(4)
-        GLES30.glGenTextures(4, t, 0)
-        oesTex = t[0]; lutTex = t[1]; lowTex = t[2]
+        val t = IntArray(5)
+        GLES30.glGenTextures(5, t, 0)
+        oesTex = t[0]; lutTex = t[1]; lowTex = t[2]; grainTex = t[4]
         val meterTex = t[3]
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, meterTex)
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, METER_W, METER_H, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
@@ -180,6 +187,9 @@ class FilmRenderer {
         negative = stock.negative
         halation = stock.halation
         halationMm = stock.halationMm
+        grainUm = stock.grainUm
+        grainStops = stock.grainStops
+        mono = stock.mono
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
         GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
         GLES30.glTexImage3D(
@@ -191,6 +201,17 @@ class FilmRenderer {
         for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_TEXTURE_WRAP_R))
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_3D, p, GLES30.GL_CLAMP_TO_EDGE)
         lutSize = lut.size
+    }
+
+    /** Loads the tileable [GRAIN_SIZE]x[GRAIN_SIZE] RGB grain texture (see tools/graingen). */
+    fun setGrain(rgb: ByteBuffer) = handler.post {
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, grainTex)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGB8, GRAIN_SIZE, GRAIN_SIZE, 0, GLES30.GL_RGB, GLES30.GL_UNSIGNED_BYTE, rgb)
+        for (p in intArrayOf(GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_TEXTURE_MAG_FILTER))
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, p, GLES30.GL_LINEAR)
+        for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T))
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, p, GLES30.GL_REPEAT)
     }
 
     fun onSurfaceRequest(request: SurfaceRequest) = handler.post {
@@ -324,13 +345,16 @@ class FilmRenderer {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, lowTex)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE1)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, lutTex)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, grainTex)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uGrain"), 2)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLow"), 0)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLut"), 1)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLinear"), if (halfFloat) 1f else 0f)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uLowSize"), lowW.toFloat(), lowH.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLutSize"), lutSize.toFloat())
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainSize"), format.grainSize)
-        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGrainStrength"), format.grainStrength)
+        // Grain texel size in output pixels: the stock's grain size in mm of film times the format's pixels per mm.
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uGrainK"), grainUm / 1000f * format.pxPerMm, grainStops, if (mono) 1f else 0f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVig"), format.vignette)
         val fx = frameFx(format, (timestamp * format.fps / 1_000_000_000L).toInt(), seed, negative)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uWeave"), fx.weaveX, fx.weaveY)
@@ -340,6 +364,7 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uGain"), gain)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uSplit"), if (preview && split) 1f else 0f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFringe"), format.fringe)
+        GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uGrainFx"), 1, fx.grain, 0)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uDrift"), 1, fx.drift, 0)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDust"), format.dust)

@@ -62,8 +62,9 @@ uniform highp sampler3D uLut;
 uniform vec2 uLowSize;
 """+ENCODE+"""uniform vec2 uWeave;
 uniform float uLutSize;
-uniform float uGrainSize;
-uniform float uGrainStrength;
+uniform sampler2D uGrain;
+uniform vec3 uGrainK;
+uniform vec4 uGrainFx;
 uniform float uVig;
 uniform float uFlicker;
 uniform float uFade;
@@ -197,6 +198,11 @@ void main() {
     c *= exp2(clamp(uAdj.y * (f.a - gauss(p + so, uAdj.x).a) * 14.0, -0.5, 0.5));
     // Halation: each channel's blurred light added back in linear light, normalised so grey stays grey.
     c = (c + uHalK * halo(p + so)) / (1.0 + uHalK);
+    // Grain: filtered, layer-correlated Gaussian noise (decoded from the texture bytes) added in log exposure, fading out in the top stops.
+    float gs = log2(max(dot(c, vec3(0.299, 0.587, 0.114)), exp2(-12.0)) / 0.18);
+    vec2 gq = vP * vec2(960.0, 720.0) / uGrainK.x;
+    vec3 g = (texture(uGrain, mat2(uGrainFx.z, uGrainFx.w, -uGrainFx.w, uGrainFx.z) * gq + uGrainFx.xy).rgb * 255.0 - 128.0) / 40.0;
+    c *= exp2(uGrainK.y * (1.0 - smoothstep(1.5, 3.0, gs)) * (uGrainK.z > 0.5 ? g.ggg : g));
     c = pow(max(c, 0.0), vec3(1.0 / 2.2));
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
     c += ghosts();
@@ -263,12 +269,6 @@ void main() {
         float hair = 1.0 - smoothstep(px * (0.5 + 0.5 * uNegative), px * (1.5 + 0.5 * uNegative), dist);
         c = mix(c, vec3(step(0.0, uHair[1].x)), abs(uHair[1].x) * hair);
     }
-    // Grain: clumpy value noise at grain scale, partly independent per channel, weaker in highlights.
-    vec2 gp = vP * vec2(960.0, 720.0) / uGrainSize + vec2(hash(vec2(uDustSeed, 1.0)), hash(vec2(uDustSeed, 2.0))) * 100.0;
-    float gl = vnoise(gp) * 0.65 + vnoise(gp * 2.1 + 9.0) * 0.35;
-    vec3 gc = vec3(vnoise(gp + 17.0), vnoise(gp + 31.0), vnoise(gp + 53.0)) * 0.65 + vec3(vnoise(gp * 2.1 + 11.0), vnoise(gp * 2.1 + 23.0), vnoise(gp * 2.1 + 41.0)) * 0.35;
-    vec3 g = (mix(vec3(gl), gc, 0.4) - 0.5) * 1.7;
-    c += g * uGrainStrength * (1.0 - 0.8 * smoothstep(0.5, 1.0, dot(c, vec3(0.299, 0.587, 0.114))));
     if (uSplit > 0.5) {
         float ring = 1.0 - smoothstep(0.0, px * 1.5, abs(sr - 0.09));
         float bar = (1.0 - smoothstep(0.0, px * 1.5, abs(sp.y))) * step(sr, 0.09);
