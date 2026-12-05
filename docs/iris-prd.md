@@ -106,19 +106,19 @@ A stock edit is a user-made adjustment over one shipped stock. It applies in the
 - Shared as a versioned text code (`IR-` prefix, compressed JSON, Base64URL) or a QR code. A code contains only the versioned base stock id and the edit/effect values, never LUT data. A recipe on an older stock version keeps it until the user chooses to switch to the latest. Imports show a preview before saving.
 
 ## 5. Camera Controls (v1)
-Modelled on Super 8 / 16mm cameras: automatic exposure, fixed white balance, manual focus, power zoom. Controls sit outside the viewfinder; zoom, focus, and exposure may change while recording, like real cameras.
+Modelled on Super 8 / 16mm cameras: automatic exposure, fixed white balance, manual focus, power zoom. Controls sit outside the viewfinder: in landscape the lens rail (zoom rocker, AF/MF toggle, focus slider) is on the left, the status bar (film stock dropdown, Super 8 / 16mm, frame rate) above the viewfinder, and the control rail (exposure meter, toggles, record button with elapsed time) on the right. In portrait the status bar is on top and, below the viewfinder, a scrolling row of meter and toggles over the lens controls and the record button. Zoom, focus, and exposure may change while recording, like real cameras.
 
 | Control | Notes |
 |---|---|
 | Front/back camera | Toggle |
 | Lens switching | Shown only for lenses the device exposes |
 | Auto exposure | Iris's own auto exposure on a fixed film shutter (§5.1), on by default; no EV slider and no tap-to-expose |
-| Exposure needle | Small meter in the UI showing the f-stop a Super 8 / 16mm camera would set for the current scene, film stock and format (§5.1). Red zones beyond f/1.2 and f/22; amber while AE is locked |
+| Exposure needle | Row of dots in the UI showing the f-stop a Super 8 / 16mm camera would set for the current scene, film stock and format (§5.1). Ends of the row are f/1.2 and f/22; red while AE is locked |
 | AE-L (AE lock) | Toggle; freezes ISO and exposure time |
 | Backlight +1 | Button; raises the auto exposure target by +1 EV while on (like the backlight button on real cameras) |
 | Fade in/out | Toggle (disabled while recording). On: each clip starts with a 1 s fade from black, and stopping starts a 1 s fade to black before the clip actually ends. Done in the shader, so it is recorded |
 | Power zoom | W and T buttons; hold to zoom at a constant, smooth speed. Replaces pinch zoom |
-| Manual focus | Slider, near to infinity; autofocus is off. Shown only if the device supports manual focus. A split-image focusing aid is drawn in the centre of the viewfinder only (never recorded) |
+| Manual focus | AF/MF toggle (disabled if the device cannot set the focus distance; autofocus by default) and a vertical slider, near to infinity, always shown and dimmed while AF is on. A split-image focusing aid is drawn in the centre of the viewfinder only (never recorded) |
 | 85 filter: Daylight / Tungsten | Switch; the label shows the current setting. Daylight: daylight white balance. Tungsten: tungsten white balance. White balance is fixed like film; there is no auto white balance |
 | Standby | After 2 minutes without a touch while not recording, the camera and rendering stop and the screen goes black with "Tap to resume"; a tap brings the viewfinder back (the camera rebinds, so there is a short delay). Recording, including the fade-out at its end, never goes to standby |
 | Torch | Continuous light for video |
