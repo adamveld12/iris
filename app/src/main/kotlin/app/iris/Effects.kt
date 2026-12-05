@@ -75,12 +75,12 @@ private fun gateHair(format: Format, seconds: Float, seed: Int, negative: Boolea
     out[0] = when (edge) { 0 -> inset; 1 -> 1f - inset; else -> along }
     out[1] = when (edge) { 0, 1 -> along; 2 -> inset; else -> 1f - inset }
     out[2] = (if (edge < 2) Math.PI.toFloat() / 2f else 0f) + (hash(epoch, s + 6) - 0.5f) * 1.2f
-    // Negative stocks: a long white hair looping in 2-3.5 turns; reversal stocks: a shorter dark one, wavier than looped.
-    out[3] = if (negative) 0.25f + 0.2f * hash(epoch, s + 8) else 0.12f + 0.13f * hash(epoch, s + 8)
+    // Negative stocks: a long white hair with one lazy loop (1.25-1.5 turns) and an S-shaped tail; reversal stocks: a shorter dark one.
+    out[3] = if (negative) 0.4f + 0.1f * hash(epoch, s + 8) else 0.12f + 0.13f * hash(epoch, s + 8)
     out[4] = (if (negative) 1f else -1f) * 0.9f * (0.3f + 0.7f * format.dust)
     out[5] = hash(epoch, s + 9) * 2f * Math.PI.toFloat()
-    out[6] = if (negative) 0.03f + 0.015f * hash(epoch, s + 10) else 0.012f + 0.013f * hash(epoch, s + 10)
-    out[7] = if (negative) 2f + 1.5f * hash(epoch, s + 11) else 1.5f + hash(epoch, s + 11)
+    out[6] = if (negative) 0.07f + 0.02f * hash(epoch, s + 10) else 0.012f + 0.013f * hash(epoch, s + 10)
+    out[7] = 1.25f + 0.25f * hash(epoch, s + 11)
     return out
 }
 
