@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
                         renderer?.setLut(loadLut(), stockInfo(state.stock))
                     },
                     colors = chipColors,
-                    label = { Text(stock) }
+                    label = { Text(stockName(stock), maxLines = 1) }
                 )
             }
         }
@@ -172,7 +172,7 @@ class MainActivity : ComponentActivity() {
                     renderer?.setGate(state.gate)
                 },
                 colors = chipColors,
-                label = { Text("Gate") }
+                label = { Text("Film gate", maxLines = 1) }
             )
         }
         val exposure: @Composable () -> Unit = {
@@ -184,7 +184,7 @@ class MainActivity : ComponentActivity() {
                     camera.setAeLock(state.aeLock)
                 },
                 colors = chipColors,
-                label = { Text("AE lock") }
+                label = { Text("AE-L", maxLines = 1) }
             )
             FilterChip(
                 selected = state.backlight,
@@ -193,7 +193,7 @@ class MainActivity : ComponentActivity() {
                     camera.setBacklight(state.backlight)
                 },
                 colors = chipColors,
-                label = { Text("Backlight") }
+                label = { Text("Backlight +1", maxLines = 1) }
             )
             FilterChip(
                 selected = state.fade,
@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
                     renderer?.setFade(state.fade)
                 },
                 colors = chipColors,
-                label = { Text("Fade") }
+                label = { Text("Fade in/out", maxLines = 1) }
             )
             FilterChip(
                 selected = state.filter85,
@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
                     camera.setDaylight(state.filter85)
                 },
                 colors = chipColors,
-                label = { Text("85 filter") }
+                label = { Text("85 filter: ${if (state.filter85) "Daylight" else "Tungsten"}", maxLines = 1) }
             )
         }
         val zoom: @Composable () -> Unit = {
