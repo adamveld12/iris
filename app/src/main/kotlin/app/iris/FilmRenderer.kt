@@ -85,20 +85,22 @@ void main() {
 
 /**
  * Fills [out] (column-major mat4) with the map from a 4:3 landscape output frame (uv 0..1) to buffer uv before the
- * SurfaceTexture transform: the buffer is rotated clockwise by [rotation] degrees to be upright, then centre-cropped to 4:3.
+ * SurfaceTexture transform: the buffer is rotated clockwise by [rotation] - 90 degrees, then centre-cropped to 4:3. The 90 is
+ * already applied by the SurfaceTexture transform, so rotating by the full [rotation] left the image 90 degrees clockwise.
  * The same matrix feeds the viewfinder and the encoder, so they always show the same frame.
  */
 fun frameTransform(bufW: Int, bufH: Int, rotation: Int, out: FloatArray) {
-    val quarter = rotation / 90 % 2 == 1
+    val turn = (rotation + 270) % 360
+    val quarter = turn / 90 % 2 == 1
     val upW = (if (quarter) bufH else bufW).toFloat()
     val upH = (if (quarter) bufW else bufH).toFloat()
     val crop = (4f / 3f) / (upW / upH)
     val sx = upW * minOf(1f, crop)
     val sy = upH * minOf(1f, 1f / crop)
-    val rad = Math.toRadians(rotation.toDouble())
+    val rad = Math.toRadians(turn.toDouble())
     val c = Math.round(Math.cos(rad)).toFloat()
     val s = Math.round(Math.sin(rad)).toFloat()
-    // uv = diag(1/bufW, 1/bufH) * R(rotation) * diag(sx, sy) * (p - 0.5) + 0.5
+    // uv = diag(1/bufW, 1/bufH) * R(turn) * diag(sx, sy) * (p - 0.5) + 0.5
     val a = c * sx / bufW; val b = -s * sy / bufW
     val d = s * sx / bufH; val e = c * sy / bufH
     out.fill(0f)
