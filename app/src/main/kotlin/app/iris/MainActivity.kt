@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,11 +82,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (landscape) Column(
-            Modifier.align(Alignment.CenterStart).padding(8.dp).verticalScroll(rememberScrollState()),
+            Modifier.align(Alignment.CenterStart).safeDrawingPadding().padding(8.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) { chips() }
         else Row(
-            Modifier.align(Alignment.TopCenter).padding(8.dp).horizontalScroll(rememberScrollState()),
+            Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(8.dp).horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) { chips() }
     }
@@ -111,12 +112,12 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (landscape) Column(
-            Modifier.align(Alignment.CenterEnd).padding(16.dp),
+            Modifier.align(Alignment.CenterEnd).safeDrawingPadding().padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) { formats(); record() }
         else Row(
-            Modifier.align(Alignment.BottomCenter).padding(16.dp),
+            Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) { record(); formats() }
