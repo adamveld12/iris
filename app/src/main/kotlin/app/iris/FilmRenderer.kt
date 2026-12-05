@@ -20,6 +20,10 @@ import androidx.camera.core.SurfaceRequest
 private const val FILM_W = 960f
 private const val FILM_H = 720f
 
+/** Film rendition of detail (Montmea 2023, Vision3 500T): adjacency sharpening in log light, Gaussian radius in mm of film and strength. */
+private const val ADJ_MM = 0.063f
+private const val ADJ_D = 0.18f
+
 /** The camera image is metered on a grid of this many cells, about every [METER_NANOS] of frame time. */
 private const val METER_W = 4
 private const val METER_H = 3
@@ -347,6 +351,7 @@ class FilmRenderer {
         // Blur radii in low-res texels: the stock's radius in mm of film, times the red, green and blue layer factors.
         val texels = halationMm * format.pxPerMm / format.resDiv
         GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uHalSigma"), 1.4f * texels, texels, 0.7f * texels)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uAdj"), ADJ_MM * format.pxPerMm / format.resDiv, ADJ_D)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uFlare"), flare[0], flare[1], flare[2], format.flare)
         GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uFog"), 1, fx.fog, 0)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHair"), 2, fx.hair, 0)
