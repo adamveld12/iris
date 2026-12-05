@@ -1,0 +1,1 @@
+{"id":"vision3_200t","title":"Vision3 200T","wb":[0.97,1.0,1.06],"mixer":[[0.97,0.03,0],[0.01,0.98,0.01],[0,0.04,0.96]],"saturation":1.0,"black_lift":0.015,"highlight_rolloff":{"start":0.78,"strength":0.45},"curve":{"contrast":3.8,"toe":0.05,"shoulder":0.3}}

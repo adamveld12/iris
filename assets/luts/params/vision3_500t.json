@@ -1,0 +1,1 @@
+{"id":"vision3_500t","title":"Vision3 500T","wb":[1.04,1.0,0.97],"mixer":[[1.0,0,0],[0,0.97,0.03],[0.04,0.06,0.9]],"saturation":0.95,"black_lift":0.025,"highlight_rolloff":{"start":0.75,"strength":0.5},"curves":{"r":{"contrast":3.6,"toe":-0.15,"shoulder":0.3},"g":{"contrast":3.8,"toe":-0.05,"shoulder":0.3},"b":{"contrast":3.6,"toe":-0.25,"shoulder":0.35}}}
