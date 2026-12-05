@@ -35,7 +35,7 @@ import app.iris.designsystem.organisms.IStatusBar
 import app.iris.designsystem.theme.Iris
 import app.iris.designsystem.theme.IrisTheme
 import app.iris.needlePosition
-import app.iris.stockInfo
+import app.iris.stockDetail
 import app.iris.stockName
 import kotlinx.coroutines.delay
 
@@ -100,7 +100,7 @@ private fun Viewfinding(state: State, send: (Event) -> Unit, actions: ScreenActi
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     val lens: @Composable (Boolean, Modifier) -> Unit = { horizontal, modifier ->
         ILensRail(
-            zoom = 1f + state.zoom * ZOOM_RANGE,
+            zoom = state.zoom,
             onZoomIn = { send(Event.ZoomHold(if (it) 1 else 0)) },
             onZoomOut = { send(Event.ZoomHold(if (it) -1 else 0)) },
             manualFocus = state.manualFocus,
@@ -120,7 +120,7 @@ private fun Viewfinding(state: State, send: (Event) -> Unit, actions: ScreenActi
             stockMenuOpen = state.stockMenu,
             onStockMenuOpen = { send(Event.StockMenu(it)) },
             title = ::stockName,
-            detail = { "ISO ${stockInfo(it).speed}" },
+            detail = ::stockDetail,
             formats = FORMATS.map { it.label },
             formatIndex = FORMATS.indexOf(state.format),
             onFormat = { actions.onFormat(FORMATS[it]) },
@@ -167,6 +167,3 @@ private fun Viewfinding(state: State, send: (Event) -> Unit, actions: ScreenActi
 }
 
 private const val VIEWFINDER_ASPECT = 4f / 3f
-
-/** The zoom readout runs from 1x to this many times at full tele; the camera only reports a 0..1 linear zoom. */
-private const val ZOOM_RANGE = 4f
