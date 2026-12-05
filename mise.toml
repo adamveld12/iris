@@ -33,6 +33,10 @@ depends = ["setup:sdk"]
 description = "Build the debug APK"
 run = "./gradlew assembleDebug"
 
+[tasks."build:release"]
+description = "Build the release APK (signed when the IRIS_KEYSTORE_* env vars are set)"
+run = "./gradlew assembleRelease"
+
 [tasks."lint:ci"]
 description = "Lint the GitHub workflows"
 run = "actionlint"
@@ -54,3 +58,25 @@ run = "adb install -r app/build/outputs/apk/debug/app-debug.apk"
 [tasks.clean]
 description = "Remove build outputs"
 run = "./gradlew clean"
+
+[tasks."keys:release"]
+description = "Generate the release keystore and print its base64"
+shell = "bash -c"
+run = '''
+set -euo pipefail
+keytool -genkeypair -v -keystore iris-release.jks -alias iris -keyalg RSA -keysize 4096 -validity 10000
+if [ "$(uname -s)" = Darwin ]; then base64 -i iris-release.jks; else base64 -w0 iris-release.jks; fi
+echo
+echo "Set this as the secret IRIS_KEYSTORE_BASE64 (plus IRIS_KEYSTORE_PASSWORD, IRIS_KEY_ALIAS, IRIS_KEY_PASSWORD), see RELEASING.md"
+'''
+
+[tasks."keys:debug"]
+description = "Generate the shared debug keystore and print its base64"
+shell = "bash -c"
+run = '''
+set -euo pipefail
+keytool -genkeypair -v -keystore iris-debug.jks -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+if [ "$(uname -s)" = Darwin ]; then base64 -i iris-debug.jks; else base64 -w0 iris-debug.jks; fi
+echo
+echo "Set this as the secret IRIS_DEBUG_KEYSTORE_BASE64, see RELEASING.md"
+'''
