@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Generate 33^3 .cube LUTs (input: log exposure) from stock parameter files (stdlib only)."""
 import argparse
+import bisect
+import csv
 import json
 import math
 import os
@@ -21,8 +23,26 @@ def ch(v, i):
     return v[i] if isinstance(v, list) else v
 
 
+def table_dens(h, t, i):
+    """Density of layer i at log10 exposure h from a datasheet table (stops from grey, one column per layer), linearly interpolated, flat past the ends."""
+    xs, ys = t["stops"], t["density"][i]
+    s = min(max(h / LOG2, xs[0]), xs[-1])
+    k = min(max(bisect.bisect_right(xs, s), 1), len(xs) - 1)
+    return ys[k - 1] + (ys[k] - ys[k - 1]) * (s - xs[k - 1]) / (xs[k] - xs[k - 1])
+
+
+def load_table(path):
+    """A datasheet CSV (`#` comment lines, header `stops,R,G,B`) as a table for `table_dens`."""
+    with open(os.path.join(os.path.dirname(__file__), path)) as f:
+        rows = list(csv.reader(line for line in f if not line.startswith("#")))[1:]
+    cols = list(zip(*[[float(v) for v in r] for r in rows]))
+    return {"stops": cols[0], "density": cols[1:4]}
+
+
 def dens(h, c, i):
-    """Density at log10 exposure h: softplus toe (sharpness `toe`), slope `gamma`, then a shoulder (sharpness `shoulder`) saturating at `dmax`."""
+    """Density at log10 exposure h: from the stock's datasheet `table` if it has one, else a softplus toe (sharpness `toe`), slope `gamma`, then a shoulder (sharpness `shoulder`) saturating at `dmax`."""
+    if "table" in c:
+        return table_dens(h, c["table"], i)
     k = ch(c["toe"], i)
     z = k * (h - ch(c.get("x0", 0.0), i))
     y = ch(c["gamma"], i) * (max(z, 0.0) + math.log10(1 + 10 ** -abs(z))) / k
@@ -110,6 +130,8 @@ def main():
     for path in args.params:
         with open(path) as f:
             p = json.load(f)
+        if "table" in p["neg"]:
+            p["neg"]["table"] = load_table(p["neg"]["table"])
         if args.check:
             print(f"{p['id']}: max ramp error {ramp_error(p):.4f}")
             continue
