@@ -51,6 +51,7 @@ uniform float uHal;
 uniform vec4 uLeak;
 uniform float uDust;
 uniform float uDustSeed;
+uniform vec4 uScratch[3];
 in vec2 vP;
 out vec4 o;
 float hash(vec2 p) {
@@ -79,17 +80,37 @@ void main() {
     c *= (1.0 - uVig * smoothstep(0.35, 0.8, length(d))) * uFlicker;
     float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
     c += mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z;
-    vec2 cell = floor(vP * vec2(24.0, 18.0));
-    vec2 cp = fract(vP * vec2(24.0, 18.0));
-    float dh = hash(cell + uDustSeed);
-    vec2 spot = 0.25 + 0.5 * vec2(hash(cell + uDustSeed + 7.0), hash(cell + uDustSeed + 13.0));
-    float speck = step(dh, 0.012 * uDust) * (1.0 - smoothstep(0.04, 0.1, length((cp - spot) * vec2(1.0, 1.33))));
-    c = mix(c, vec3(step(0.5, hash(cell + uDustSeed + 19.0))), speck * 0.7);
-    for (int k = 0; k < 2; k++) {
-        float sx = hash(vec2(float(k), uDustSeed));
-        float sy = hash(vec2(float(k) + 5.0, uDustSeed));
-        float on = step(hash(vec2(float(k) + 9.0, uDustSeed)), 0.25 * uDust) * step(vP.y, sy + 0.5) * step(sy - 0.3, vP.y);
-        c += on * 0.35 * (1.0 - smoothstep(0.0005, 0.0015, abs(vP.x - sx)));
+    float px = max(fwidth(vP.y), 1e-4);
+    for (int k = 0; k < 3; k++) { // vertical scratches, about 1px wide, wobbling and partial height
+        vec4 s = uScratch[k];
+        float wob = sin(vP.y * 9.0 + s.x * 40.0) * 0.0015 + sin(vP.y * 23.0 + s.x * 17.0) * 0.0006;
+        float line = 1.0 - smoothstep(0.0, px * 1.3, abs(vP.x - s.x - wob));
+        float seg = smoothstep(s.z, s.z + 0.04, vP.y) * (1.0 - smoothstep(s.w - 0.04, s.w, vP.y));
+        c = mix(c, vec3(step(0.0, s.y)), abs(s.y) * line * seg);
+    }
+    for (int k = 0; k < 8; k++) { // dust: per-frame irregular specks, mostly dark
+        float fk = float(k);
+        vec2 pos = vec2(hash(vec2(fk, uDustSeed)), hash(vec2(fk + 20.0, uDustSeed)));
+        float on = step(hash(vec2(fk + 40.0, uDustSeed)), 0.5 * uDust);
+        float rr = hash(vec2(fk + 60.0, uDustSeed));
+        float r = mix(0.0015, 0.007, rr * rr);
+        vec2 q = (vP - pos) * vec2(1.3333, 1.0);
+        float ph = hash(vec2(fk + 80.0, uDustSeed)) * 6.28;
+        float a = atan(q.y, q.x);
+        float re = r * (1.0 + 0.35 * sin(a * 3.0 + ph) + 0.2 * sin(a * 5.0 + ph * 2.0));
+        float light = step(0.88, hash(vec2(fk + 100.0, uDustSeed)));
+        c = mix(c, vec3(light), on * (1.0 - smoothstep(re * 0.7, re, length(q))) * mix(0.85, 0.5, light));
+    }
+    { // an occasional short curved hair
+        float on = step(hash(vec2(150.0, uDustSeed)), 0.12 * uDust);
+        vec2 hq = (vP - vec2(hash(vec2(151.0, uDustSeed)), hash(vec2(152.0, uDustSeed)))) * vec2(1.3333, 1.0);
+        float ha = hash(vec2(153.0, uDustSeed)) * 6.28;
+        vec2 hd = vec2(cos(ha), sin(ha));
+        float len = mix(0.03, 0.08, hash(vec2(154.0, uDustSeed)));
+        float u = dot(hq, hd);
+        float v = dot(hq, vec2(-hd.y, hd.x)) - (hash(vec2(155.0, uDustSeed)) - 0.5) * 6.0 * u * u;
+        float hair = on * step(0.0, u) * step(u, len) * (1.0 - smoothstep(px * 0.4, px * 1.2, abs(v)));
+        c = mix(c, vec3(0.0), hair * 0.75);
     }
     float g = hash(gl_FragCoord.xy / uGrainSize + uTime * 61.0) - 0.5;
     c += g * uGrainStrength * (1.0 - abs(dot(c, vec3(0.333)) - 0.5));
