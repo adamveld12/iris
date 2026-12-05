@@ -47,7 +47,7 @@ fun <T> IStatusBar(
     IDotDisplay("$fps FPS", style = Iris.typography.dotSmall, color = Iris.colors.contentDim)
 }
 
-private val stocks = listOf("Vision3 500T" to "ISO 500", "Vision3 50D" to "ISO 50", "Tri-X" to "ISO 400")
+private val stocks = listOf("Vision3 500T" to "500 · T", "Vision3 50D" to "50 · D", "Tri-X" to "400")
 
 @ShowkaseComposable(name = "IStatusBar", group = "Organisms")
 @Preview(widthDp = 480)

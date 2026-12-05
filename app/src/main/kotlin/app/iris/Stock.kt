@@ -10,13 +10,15 @@ package app.iris
 data class StockInfo(
     val speed: Int, val negative: Boolean = false,
     val halation: FloatArray = floatArrayOf(0.07f, 0.02f, 0.004f), val halationMm: Float = 0.04f,
-    val grainUm: Float = 8f, val grainStops: Float = 0.07f, val mono: Boolean = false
+    val grainUm: Float = 8f, val grainStops: Float = 0.07f, val mono: Boolean = false,
+    /** Balanced for tungsten light (T); otherwise for daylight (D). */
+    val tungsten: Boolean = false
 )
 
 private val STOCKS = mapOf(
     "vision3_50d" to StockInfo(50, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 6f, 0.06f),
-    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 8f, 0.08f),
-    "vision3_500t" to StockInfo(500, true, floatArrayOf(0.13f, 0.04f, 0.008f), 0.045f, 10f, 0.11f),
+    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 8f, 0.08f, tungsten = true),
+    "vision3_500t" to StockInfo(500, true, floatArrayOf(0.13f, 0.04f, 0.008f), 0.045f, 10f, 0.11f, tungsten = true),
     "ektachrome_100d" to StockInfo(100, grainUm = 7f, grainStops = 0.07f),
     "tri_x" to StockInfo(400, halation = floatArrayOf(0.04f, 0.04f, 0.04f), grainUm = 12f, grainStops = 0.12f, mono = true),
     "kodachrome_inspired" to StockInfo(64, grainUm = 5f, grainStops = 0.05f)
@@ -26,6 +28,9 @@ private val STOCKS = mapOf(
 fun stockInfo(id: String): StockInfo = STOCKS[id.substringBefore('@')] ?: StockInfo(100)
 
 private fun stockVersion(id: String) = id.substringAfter('@', "0").toIntOrNull() ?: 0
+
+/** Dot-matrix detail line of a stock: ISO and T (tungsten) or D (daylight), e.g. `500 · T`; black-and-white stocks show the ISO only. */
+fun stockDetail(id: String): String = stockInfo(id).let { if (it.mono) "${it.speed}" else "${it.speed} · ${if (it.tungsten) 'T' else 'D'}" }
 
 /** The latest version of each stock from the versioned ids (`vision3_500t@1`, `vision3_500t@2`, ...), sorted by id. */
 fun latestStocks(ids: List<String>): List<String> =

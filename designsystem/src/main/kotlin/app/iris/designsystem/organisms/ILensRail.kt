@@ -47,10 +47,10 @@ fun ILensRail(
 fun ILensRailStates() = PreviewBackdrop {
     Column(verticalArrangement = Arrangement.spacedBy(Iris.spacing.xl)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Iris.spacing.xxl)) {
-            ILensRail(1f, {}, {}, manualFocus = false, onManualFocus = {}, focus = 0.5f, onFocus = {})
-            ILensRail(1.8f, {}, {}, manualFocus = true, onManualFocus = {}, focus = 0.5f, onFocus = {})
-            ILensRail(1f, {}, {}, manualFocus = false, onManualFocus = {}, focus = 0.5f, onFocus = {}, manualFocusEnabled = false)
+            ILensRail(0f, {}, {}, manualFocus = false, onManualFocus = {}, focus = 0.5f, onFocus = {})
+            ILensRail(0.6f, {}, {}, manualFocus = true, onManualFocus = {}, focus = 0.5f, onFocus = {})
+            ILensRail(0f, {}, {}, manualFocus = false, onManualFocus = {}, focus = 0.5f, onFocus = {}, manualFocusEnabled = false)
         }
-        ILensRail(1.8f, {}, {}, manualFocus = true, onManualFocus = {}, focus = 0.3f, onFocus = {}, horizontal = true)
+        ILensRail(0.6f, {}, {}, manualFocus = true, onManualFocus = {}, focus = 0.3f, onFocus = {}, horizontal = true)
     }
 }
