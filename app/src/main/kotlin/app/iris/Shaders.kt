@@ -117,10 +117,19 @@ vec3 fade(vec3 c, float f) {
 }
 // Film gate, attached to the (weaving) image at [gv]: slightly tilted, soft ragged-edged frame window with a bulging, darker right edge,
 // dark notches and clumps in the corners, the image spilling faintly past the edge, thin frame lines with slivers of the adjacent
-// frames above and below, and a left sprocket hole (sized and placed per format) with a glowing orange rim that bleeds onto the border.
-vec3 gate(vec3 c, vec2 gv) {
+// frames above and below (the film stage has already processed them: [c] there is the neighbouring frame), and a left sprocket hole (sized and
+// placed per format) with a glowing orange rim; [px] is the output pixel height.
+vec2 gatePos(vec2 gv) {
     vec2 p = (gv - 0.5) * vec2(1.3333, 1.0);
-    p = vec2(cos(uTilt) * p.x - sin(uTilt) * p.y, sin(uTilt) * p.x + cos(uTilt) * p.y);
+    return vec2(cos(uTilt) * p.x - sin(uTilt) * p.y, sin(uTilt) * p.x + cos(uTilt) * p.y);
+}
+// 1 where the picture of the adjacent frame above or below shows past the dark frame line, at gate position [p].
+float sliverBand(vec2 p) {
+    float sy = abs(p.y) + (vnoise(vec2(p.x * 25.0, 3.0)) - 0.5) * 0.006;
+    return smoothstep(0.446, 0.452, sy) * step(abs(p.x), 0.585);
+}
+vec3 gate(vec3 c, vec2 gv, float px) {
+    vec2 p = gatePos(gv);
     vec2 a = abs(p);
     float corner = smoothstep(0.55, 1.0, a.x / 0.585) * smoothstep(0.55, 1.0, a.y / 0.42);
     float rough = (vnoise(p * 18.0) - 0.5) * 0.008 + (vnoise(p * 70.0) - 0.5) * 0.03 * corner;
@@ -128,9 +137,7 @@ vec3 gate(vec3 c, vec2 gv) {
     float sdw = sdBox(p - vec2(bulge, 0.0), vec2(0.585, 0.42), 0.05) + rough;
     float window = 1.0 - smoothstep(-0.004, 0.007, sdw);
     vec3 border = vec3(0.025, 0.018, 0.012);
-    vec3 sliver = enc(textureLod(uLow, vec2(gv.x, gv.y - sign(p.y) * 0.88), 0.0).rgb) * vec3(0.5, 0.42, 0.33);
-    float sy = a.y + (vnoise(vec2(p.x * 25.0, 3.0)) - 0.5) * 0.006;
-    border = mix(border, sliver, smoothstep(0.446, 0.452, sy) * step(a.x, 0.585));
+    border = mix(border, c, sliverBand(p));
     border += c * 0.45 * exp(-max(sdw, 0.0) * 90.0);
     float sh = sdBox(p - vec2(uHole.x, 0.0) - vec2(0.0, sign(p.y) * uHole.y), uHole.zw, 0.2 * uHole.w);
     border += vec3(1.0, 0.45, 0.1) * 0.5 * exp(-max(sh, 0.0) * 30.0);
@@ -220,6 +227,11 @@ float gateHair(vec2 fp, float px) {
 void main() {
     vec2 p = vP + uWeave;
     float px = max(fwidth(vP.y), 1e-4);
+    // Past the frame line the gate shows the next frame: shade those pixels from the picture one frame pitch away, so it gets the full film look.
+    if (uGate > 0.5) {
+        vec2 gp = gatePos(p);
+        if (sliverBand(gp) > 0.0) p.y -= sign(gp.y) * 0.88;
+    }
     // Split-image focusing aid (viewfinder only): a centre circle whose halves shift sideways by the focus error.
     vec2 sp = (vP - 0.5) * vec2(1.3333, 1.0);
     float sr = length(sp);
@@ -292,7 +304,7 @@ void main() {
         float light = step(mix(0.88, 0.12, uNegative), hash(vec2(fk + 100.0, uDustSeed)));
         c = mix(c, vec3(light), on * (1.0 - smoothstep(re * 0.7, re, length(q))) * mix(0.85, 0.5, light * (1.0 - uNegative)));
     }
-    if (uGate > 0.5) c = gate(c, vP + uWeave);
+    if (uGate > 0.5) c = gate(c, vP + uWeave, px);
     if (uSplit > 0.5) {
         float ring = 1.0 - smoothstep(0.0, px * 1.5, abs(sr - 0.09));
         float bar = (1.0 - smoothstep(0.0, px * 1.5, abs(sp.y))) * step(sr, 0.09);
