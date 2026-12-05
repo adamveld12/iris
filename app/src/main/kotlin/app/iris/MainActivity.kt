@@ -1,6 +1,8 @@
 package app.iris
 
 import android.Manifest
+import android.content.res.Configuration
+import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -11,7 +13,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -47,9 +54,10 @@ class MainActivity : ComponentActivity() {
             Box(Modifier.fillMaxSize(), Alignment.Center) {
                 when (state.cameraGranted) {
                     true -> {
+                        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                         Viewfinder()
-                        StockPicker()
-                        RecordButton()
+                        StockPicker(landscape)
+                        RecordButton(landscape)
                     }
                     false -> Text("Camera permission is required to use Iris.")
                     null -> Unit
@@ -59,26 +67,33 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun BoxScope.StockPicker() = Row(
-        Modifier.align(Alignment.BottomCenter).padding(8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        state.stocks.forEach { stock ->
-            FilterChip(
-                selected = stock == state.stock,
-                onClick = {
-                    send(Event.SelectStock(stock))
-                    renderer?.setLut(loadLut())
-                },
-                label = { Text(stock) }
-            )
+    private fun BoxScope.StockPicker(landscape: Boolean) {
+        val chips: @Composable () -> Unit = {
+            state.stocks.forEach { stock ->
+                FilterChip(
+                    selected = stock == state.stock,
+                    onClick = {
+                        send(Event.SelectStock(stock))
+                        renderer?.setLut(loadLut())
+                    },
+                    label = { Text(stock) }
+                )
+            }
         }
+        if (landscape) Column(
+            Modifier.align(Alignment.CenterStart).padding(8.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) { chips() }
+        else Row(
+            Modifier.align(Alignment.TopCenter).padding(8.dp).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) { chips() }
     }
 
     @Composable
-    private fun BoxScope.RecordButton() = Button(
+    private fun BoxScope.RecordButton(landscape: Boolean) = Button(
         onClick = { if (state.recording) stopRecording() else startRecording() },
-        modifier = Modifier.align(Alignment.CenterEnd).padding(16.dp)
+        modifier = Modifier.align(if (landscape) Alignment.CenterEnd else Alignment.BottomCenter).padding(16.dp)
     ) { Text(if (state.recording) "Stop" else "Record") }
 
     private fun startRecording() {
@@ -93,7 +108,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayChanged(id: Int) = camera.setRotation(windowManager.defaultDisplay.rotation)
+        override fun onDisplayAdded(id: Int) = Unit
+        override fun onDisplayRemoved(id: Int) = Unit
+    }
+
+    override fun onResume() {
+        super.onResume()
+        (getSystemService(DISPLAY_SERVICE) as DisplayManager).registerDisplayListener(displayListener, null)
+    }
+
     override fun onPause() {
+        (getSystemService(DISPLAY_SERVICE) as DisplayManager).unregisterDisplayListener(displayListener)
         if (state.recording) stopRecording()
         super.onPause()
     }
@@ -104,15 +132,14 @@ class MainActivity : ComponentActivity() {
         factory = {
             SurfaceView(it).apply {
                 holder.addCallback(object : SurfaceHolder.Callback {
-                    override fun surfaceCreated(h: SurfaceHolder) = Unit
-                    override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) {
-                        renderer?.release()
+                    override fun surfaceCreated(h: SurfaceHolder) {
                         renderer = FilmRenderer().also { r ->
-                            r.start(h.surface, w, ht)
+                            r.start(h.surface)
                             r.setLut(loadLut())
                             camera.bind(this@MainActivity, r::onSurfaceRequest)
                         }
                     }
+                    override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, ht: Int) = Unit
                     override fun surfaceDestroyed(h: SurfaceHolder) {
                         camera.unbind()
                         renderer?.release()

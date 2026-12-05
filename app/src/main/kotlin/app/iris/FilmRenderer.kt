@@ -9,7 +9,6 @@ import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
-import android.opengl.Matrix
 import android.os.Handler
 import android.os.HandlerThread
 import android.view.Surface
@@ -17,14 +16,15 @@ import androidx.camera.core.SurfaceRequest
 
 private const val VERTEX = """#version 300 es
 uniform mat4 uTex;
-uniform mat4 uRot;
+uniform mat4 uFrame;
 out vec2 vUv;
+out vec2 vP;
 const vec2 P[4] = vec2[](vec2(-1,-1), vec2(1,-1), vec2(-1,1), vec2(1,1));
 void main() {
     vec2 p = P[gl_VertexID];
-    vUv = p * 0.5 + 0.5;
-    gl_Position = uRot * vec4(p, 0, 1);
-    vUv = (uTex * vec4(vUv, 0, 1)).xy;
+    vP = p * 0.5 + 0.5;
+    gl_Position = vec4(p, 0, 1);
+    vUv = (uTex * uFrame * vec4(vP, 0, 1)).xy;
 }"""
 
 private const val FRAGMENT = """#version 300 es
@@ -35,6 +35,7 @@ uniform highp sampler3D uLut;
 uniform float uLutSize;
 uniform float uTime;
 in vec2 vUv;
+in vec2 vP;
 out vec4 o;
 float hash(vec2 p) {
     vec3 q = fract(vec3(p.xyx) * 0.1031);
@@ -46,10 +47,33 @@ void main() {
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
     float g = hash(gl_FragCoord.xy * 0.5 + uTime * 61.0) - 0.5;
     c += g * 0.10 * (1.0 - abs(dot(c, vec3(0.333)) - 0.5));
-    vec2 d = vUv - 0.5;
+    vec2 d = vP - 0.5;
     c *= 1.0 - smoothstep(0.35, 0.8, length(d));
     o = vec4(c, 1.0);
 }"""
+
+/**
+ * Fills [out] (column-major mat4) with the map from a 4:3 landscape output frame (uv 0..1) to buffer uv before the
+ * SurfaceTexture transform: the buffer is rotated clockwise by [rotation] degrees to be upright, then centre-cropped to 4:3.
+ * The same matrix feeds the viewfinder and the encoder, so they always show the same frame.
+ */
+fun frameTransform(bufW: Int, bufH: Int, rotation: Int, out: FloatArray) {
+    val quarter = rotation / 90 % 2 == 1
+    val upW = (if (quarter) bufH else bufW).toFloat()
+    val upH = (if (quarter) bufW else bufH).toFloat()
+    val crop = (4f / 3f) / (upW / upH)
+    val sx = upW * minOf(1f, crop)
+    val sy = upH * minOf(1f, 1f / crop)
+    val rad = Math.toRadians(rotation.toDouble())
+    val c = Math.round(Math.cos(rad)).toFloat()
+    val s = Math.round(Math.sin(rad)).toFloat()
+    // uv = diag(1/bufW, 1/bufH) * R(rotation) * diag(sx, sy) * (p - 0.5) + 0.5
+    val a = c * sx / bufW; val b = -s * sy / bufW
+    val d = s * sx / bufH; val e = c * sy / bufH
+    out.fill(0f)
+    out[0] = a; out[1] = d; out[4] = b; out[5] = e; out[10] = 1f; out[15] = 1f
+    out[12] = 0.5f - (a + b) / 2; out[13] = 0.5f - (d + e) / 2
+}
 
 /** Renders the camera feed through the film look. Everything runs on its own GL thread. */
 class FilmRenderer {
@@ -65,16 +89,17 @@ class FilmRenderer {
     private var lutTex = 0
     private var lutSize = 0
     private val texMatrix = FloatArray(16)
-    private val rotMatrix = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+    private val frameMatrix = FloatArray(16)
+    private var bufW = 1
+    private var bufH = 1
+    private var liveRotation = 0
+    private var rotation = 0
     private var config: EGLConfig? = null
     private var encSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var encStartNanos = -1L
     private var lastSlot = -1L
-    private var width = 0
-    private var height = 0
 
-    fun start(surface: Surface, w: Int, h: Int) = handler.post {
-        width = w; height = h
+    fun start(surface: Surface) = handler.post {
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
         EGL14.eglInitialize(display, null, 0, null, 0)
         val config = arrayOfNulls<EGLConfig>(1)
@@ -118,11 +143,12 @@ class FilmRenderer {
 
     fun onSurfaceRequest(request: SurfaceRequest) = handler.post {
         val st = cameraTexture ?: return@post
-        st.setDefaultBufferSize(request.resolution.width, request.resolution.height)
+        bufW = request.resolution.width; bufH = request.resolution.height
+        st.setDefaultBufferSize(bufW, bufH)
         val s = Surface(st)
         request.provideSurface(s, { handler.post(it) }) { s.release() }
         request.setTransformationInfoListener({ handler.post(it) }) {
-            Matrix.setRotateM(rotMatrix, 0, -it.rotationDegrees.toFloat(), 0f, 0f, 1f)
+            liveRotation = it.rotationDegrees
         }
     }
 
@@ -154,23 +180,28 @@ class FilmRenderer {
         st.updateTexImage()
         if (lutSize == 0) return
         st.getTransformMatrix(texMatrix)
+        if (encSurface == EGL14.EGL_NO_SURFACE) rotation = liveRotation // locked while recording
+        frameTransform(bufW, bufH, rotation, frameMatrix)
         if (encSurface != EGL14.EGL_NO_SURFACE) {
             if (encStartNanos < 0) encStartNanos = st.timestamp
             val slot = frameSlot(st.timestamp - encStartNanos)
             if (slot > lastSlot) {
                 lastSlot = slot
-                drawTo(encSurface, VIDEO_W, VIDEO_H, st.timestamp)
+                drawTo(encSurface, st.timestamp)
                 EGLExt.eglPresentationTimeANDROID(display, encSurface, slot * FRAME_NANOS)
                 EGL14.eglSwapBuffers(display, encSurface)
             }
         }
-        drawTo(previewSurface, width, height, st.timestamp)
+        drawTo(previewSurface, st.timestamp)
         EGL14.eglSwapBuffers(display, previewSurface)
     }
 
-    private fun drawTo(surface: EGLSurface, w: Int, h: Int, timestamp: Long) {
+    private fun drawTo(surface: EGLSurface, timestamp: Long) {
         EGL14.eglMakeCurrent(display, surface, surface, context)
-        GLES30.glViewport(0, 0, w, h)
+        val size = IntArray(2)
+        EGL14.eglQuerySurface(display, surface, EGL14.EGL_WIDTH, size, 0)
+        EGL14.eglQuerySurface(display, surface, EGL14.EGL_HEIGHT, size, 1)
+        GLES30.glViewport(0, 0, size[0], size[1])
         GLES30.glUseProgram(program)
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTex)
@@ -181,7 +212,7 @@ class FilmRenderer {
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLutSize"), lutSize.toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTime"), (timestamp / 1e9 % 1000).toFloat())
         GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uTex"), 1, false, texMatrix, 0)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uRot"), 1, false, rotMatrix, 0)
+        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "uFrame"), 1, false, frameMatrix, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
