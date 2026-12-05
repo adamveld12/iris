@@ -194,6 +194,15 @@ void main() {
     vec2 fo = uFringe * (vP - 0.5) * 2.0 / vec2(960.0, 720.0);
     vec4 f = film(p + so);
     vec3 c = vec3(film(p + fo + so).r, f.g, film(p - fo + so).b);
+    // In-camera light exposes the film, so it goes in before halation and grain. The factors and terms are tuned as display values; pow 2.2 maps them to linear light.
+    vec2 d = vP - 0.5;
+    // Vignette follows the 4:3 frame: rounded-rect falloff, centred slightly off so the corners are uneven.
+    float vig = smoothstep(-0.35, 0.12, sdBox((d - vec2(0.03, -0.02)) * vec2(1.3333, 1.0), vec2(0.6667, 0.5), 0.12));
+    // Uneven exposure: a brightness gradient across the frame plus an overall level, both wandering over seconds; uGain is the fade in/out (shutter closing).
+    c *= pow(max((1.0 - uVig * 0.75 * vig) * uFlicker * (1.0 + uDrift.z * dot(d, uDrift.xy) * 2.0 + uDrift.w) * uGain, 0.0), 2.2);
+    float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
+    float fg = smoothstep(0.2, 0.5, dot(d, uFog.xy));
+    c += pow(max(ghosts() + mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z + vec3(1.0, 0.32, 0.08) * fg * fg * uFog.z * 0.2, 0.0), vec3(2.2));
     // Adjacency (chemical sharpening) in log luminance: shift the exposure by D times the log difference from the local Gaussian, same on all channels.
     c *= exp2(clamp(uAdj.y * (f.a - gauss(p + so, uAdj.x).a) * 14.0, -0.5, 0.5));
     // Halation: each channel's blurred light added back in linear light, normalised so grey stays grey.
@@ -205,17 +214,7 @@ void main() {
     c *= exp2(uGrainK.y * (1.0 - smoothstep(1.5, 3.0, gs)) * (uGrainK.z > 0.5 ? g.ggg : g));
     c = pow(max(c, 0.0), vec3(1.0 / 2.2));
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
-    c += ghosts();
     c = fade(c, uFade);
-    vec2 d = vP - 0.5;
-    // Vignette follows the 4:3 frame: rounded-rect falloff, centred slightly off so the corners are uneven.
-    float vig = smoothstep(-0.35, 0.12, sdBox((d - vec2(0.03, -0.02)) * vec2(1.3333, 1.0), vec2(0.6667, 0.5), 0.12));
-    // Uneven exposure: a brightness gradient across the frame plus an overall level, both wandering over seconds.
-    c *= (1.0 - uVig * 0.75 * vig) * uFlicker * (1.0 + uDrift.z * dot(d, uDrift.xy) * 2.0 + uDrift.w);
-    float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
-    c += mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z;
-    float fg = smoothstep(0.2, 0.5, dot(d, uFog.xy));
-    c += vec3(1.0, 0.32, 0.08) * fg * fg * uFog.z * 0.2;
     float px = max(fwidth(vP.y), 1e-4);
     for (int k = 0; k < 3; k++) { // vertical scratches, about 1px wide, wobbling and partial height
         vec4 s = uScratch[k];
@@ -274,5 +273,5 @@ void main() {
         float bar = (1.0 - smoothstep(0.0, px * 1.5, abs(sp.y))) * step(sr, 0.09);
         c = mix(c, vec3(1.0), max(ring, bar) * 0.8);
     }
-    o = vec4(c * uGain, 1.0);
+    o = vec4(c, 1.0);
 }"""
