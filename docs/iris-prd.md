@@ -94,21 +94,31 @@ A stock edit is a user-made adjustment over one shipped stock. It applies in the
 - Shared as a versioned text code (`IR-` prefix, compressed JSON, Base64URL) or a QR code. A code contains only the versioned base stock id and the edit/effect values, never LUT data. A recipe on an older stock version keeps it until the user chooses to switch to the latest. Imports show a preview before saving.
 
 ## 5. Camera Controls (v1)
+Modelled on Super 8 / 16mm cameras: automatic exposure, fixed white balance, manual focus, power zoom. Controls sit outside the viewfinder; zoom, focus, and exposure may change while recording, like real cameras.
+
 | Control | Notes |
 |---|---|
 | Front/back camera | Toggle |
 | Lens switching | Shown only for lenses the device exposes |
-| EV compensation | Slider, using the device's supported range |
-| Tap to focus/expose | On the viewfinder |
+| Auto exposure | On by default; no EV slider and no tap-to-expose |
+| Exposure needle | Small meter in the UI showing the metered state: the current exposure index (EV) against the device's range |
+| AE lock | Toggle; holds the current exposure |
+| Backlight | Button; +1 EV while on (like the backlight button on real cameras) |
+| Fade | Toggle (disabled while recording). On: each clip starts with a 1 s fade from black, and stopping starts a 1 s fade to black before the clip actually ends. Done in the shader, so it is recorded |
+| Power zoom | W and T buttons; hold to zoom at a constant, smooth speed. Replaces pinch zoom |
+| Manual focus | Slider, near to infinity; autofocus is off. Shown only if the device supports manual focus. A split-image focusing aid is drawn in the centre of the viewfinder only (never recorded) |
+| 85 filter | Switch. On: daylight white balance. Off: tungsten white balance. White balance is fixed like film; there is no auto white balance |
 | Torch | Continuous light for video |
-| Zoom | Pinch |
 | Stabilization | Off (the jitter is part of the look) |
+
+- **Split-image aid:** a real split-image prism needs optics. Iris approximates it: a circle in the centre whose two halves are offset sideways by an amount driven by the measured sharpness (local contrast) of the centre, so the halves line up when the centre is sharp.
+- **No footage counter:** Iris does not simulate cartridges; there is no footage counter or film limit (see Reel8).
 
 ## 6. Technical Design
 | Area | Choice |
 |---|---|
 | Language / UI | Kotlin, Jetpack Compose + Material 3 |
-| Camera | CameraX (preview stream into a GPU texture) |
+| Camera | CameraX (preview stream into a GPU texture); AE lock, white balance, and manual focus via Camera2 interop |
 | Rendering | OpenGL ES 3.0; one shader pipeline drives both the viewfinder and the encoder |
 | Encoding | MediaCodec H.264 into an encoder surface; MediaMuxer → MP4 |
 | Frame rate | Camera runs at 24/30 fps; frames are dropped to the target rate (18 or 24) before encoding |
