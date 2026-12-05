@@ -48,6 +48,8 @@ uniform float uVig;
 uniform float uFlicker;
 uniform float uHal;
 uniform float uFade;
+uniform float uFringe;
+uniform vec4 uDrift;
 uniform vec4 uLeak;
 uniform float uDust;
 uniform float uDustSeed;
@@ -91,7 +93,9 @@ float glowAt(vec2 p) {
 }
 void main() {
     vec2 p = vP + uWeave;
-    vec3 c = film(p);
+    // Lateral colour fringing: R and B shift in opposite directions, growing towards the frame edges (fringe in 960x720 pixels).
+    vec2 fo = uFringe * (vP - 0.5) * 2.0 / vec2(960.0, 720.0);
+    vec3 c = vec3(film(p + fo).r, film(p).g, film(p - fo).b);
     float glow = (glowAt(p + vec2(0.05, 0.04)) + glowAt(p + vec2(-0.05, 0.04))
         + glowAt(p + vec2(0.05, -0.04)) + glowAt(p + vec2(-0.05, -0.04))) * 0.25;
     c = texture(uLut, clamp(c, 0.0, 1.0) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
@@ -100,7 +104,8 @@ void main() {
     vec2 d = vP - 0.5;
     // Vignette follows the 4:3 frame: rounded-rect falloff, centred slightly off so the corners are uneven.
     float vig = smoothstep(-0.35, 0.12, sdBox((d - vec2(0.03, -0.02)) * vec2(1.3333, 1.0), vec2(0.6667, 0.5), 0.12));
-    c *= (1.0 - uVig * 0.75 * vig) * uFlicker;
+    // Uneven exposure: a brightness gradient across the frame plus an overall level, both wandering over seconds.
+    c *= (1.0 - uVig * 0.75 * vig) * uFlicker * (1.0 + uDrift.z * dot(d, uDrift.xy) * 2.0 + uDrift.w);
     float lg = smoothstep(0.0, 0.8, dot(d, uLeak.xy) + 0.1);
     c += mix(vec3(1.0, 0.45, 0.1), vec3(1.0, 0.12, 0.06), uLeak.w) * lg * lg * uLeak.z;
     float px = max(fwidth(vP.y), 1e-4);
