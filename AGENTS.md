@@ -18,7 +18,7 @@
 ## Tooling
 - The project uses mise for tools and tasks; run `./bootstrap.sh` once.
 - Use `mise run <task>` (setup, build, check, lint, install, clean) instead of direct gradlew/sdkmanager calls unless no task covers it.
-- `mise run check` mirrors CI (debug build and workflow lint). `mise run lint` runs Android lint separately.
+- `mise run check` runs workflow lint, Android lint and the debug build. `mise run lint` runs Android lint alone.
 
 ## Architecture note
 - Purity is strict everywhere, including UI: state changes go through pure reducers (`(State, Event) -> State`, MVI-style). Activities, ViewModels and Composables only wire events to reducers and services.
