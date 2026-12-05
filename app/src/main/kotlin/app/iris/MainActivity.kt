@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
         send(Event.ManualFocus(camera.manualFocus))
         renderer?.setSplit(state.manualFocus)
         if (state.manualFocus) camera.setFocus(state.focus)
+        camera.setDaylight(state.filter85)
         camera.setAeLock(state.aeLock)
         camera.setBacklight(state.backlight)
         camera.setLinearZoom(state.zoom)
@@ -193,6 +194,15 @@ class MainActivity : ComponentActivity() {
                 },
                 colors = chipColors,
                 label = { Text("Fade") }
+            )
+            FilterChip(
+                selected = state.filter85,
+                onClick = {
+                    send(Event.Filter85(!state.filter85))
+                    camera.setDaylight(state.filter85)
+                },
+                colors = chipColors,
+                label = { Text("85 filter") }
             )
         }
         val zoom: @Composable () -> Unit = {

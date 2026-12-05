@@ -31,6 +31,8 @@ interface CameraSource {
     /** +1 EV exposure compensation while on. */
     fun setBacklight(on: Boolean)
     /** Linear zoom, 0 (wide) to 1 (tele). */
+    /** Fixed white balance like film: daylight (85 filter in) or tungsten (out); never automatic. */
+    fun setDaylight(on: Boolean)
     fun setLinearZoom(zoom: Float)
     /** Whether the lens focus distance can be set; valid once bound. */
     val manualFocus: Boolean
@@ -87,6 +89,11 @@ class CameraXSource(private val context: Context) : CameraSource {
         val index = if (on) Math.round(1f / ev.exposureCompensationStep.toFloat()) else 0
         c.cameraControl.setExposureCompensationIndex(index.coerceIn(ev.exposureCompensationRange.lower, ev.exposureCompensationRange.upper))
     }
+
+    override fun setDaylight(on: Boolean) = option(
+        CaptureRequest.CONTROL_AWB_MODE,
+        if (on) CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT else CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT
+    )
 
     override fun setLinearZoom(zoom: Float) {
         camera?.cameraControl?.setLinearZoom(zoom)
