@@ -137,7 +137,11 @@ class MainActivity : ComponentActivity() {
 
     @Suppress("DEPRECATION")
     private val displayListener = object : DisplayManager.DisplayListener {
-        override fun onDisplayChanged(id: Int) = camera.setRotation(windowManager.defaultDisplay.rotation)
+        override fun onDisplayChanged(id: Int) {
+            val rotation = windowManager.defaultDisplay.rotation
+            camera.setRotation(rotation)
+            renderer?.setDisplayRotation(rotation)
+        }
         override fun onDisplayAdded(id: Int) = Unit
         override fun onDisplayRemoved(id: Int) = Unit
     }
@@ -164,6 +168,7 @@ class MainActivity : ComponentActivity() {
                             r.start(h.surface)
                             r.setLut(loadLut())
                             r.setFormat(state.format)
+                            r.setDisplayRotation(windowManager.defaultDisplay.rotation)
                             camera.bind(this@MainActivity, r::onSurfaceRequest)
                         }
                     }
