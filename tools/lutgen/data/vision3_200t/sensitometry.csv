@@ -1,0 +1,35 @@
+# KODAK VISION3 200T Color Negative Film 5213 / 7213, Technical Data H-1-5213t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-200T-Color-Negative-Film-7213-TECHNICAL-DATA.pdf (committed as datasheet.pdf next to this file)
+# Sensitometric curves (3200K tungsten 1/50 s, ECN-2, Status M-style densitometry): density per layer vs camera stops, 0 = normal exposure (taken as 18% grey). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+stops,R,G,B
+-8,0.1772,0.5796,0.8466
+-7.5,0.1792,0.5815,0.8483
+-7,0.1819,0.5844,0.8509
+-6.5,0.1864,0.5888,0.8558
+-6,0.1934,0.5957,0.8636
+-5.5,0.2016,0.6023,0.8729
+-5,0.2184,0.6190,0.8914
+-4.5,0.2525,0.6571,0.9280
+-4,0.2993,0.7105,0.9785
+-3.5,0.3586,0.7789,1.0430
+-3,0.4258,0.8567,1.1166
+-2.5,0.4966,0.9384,1.1951
+-2,0.5699,1.0234,1.2768
+-1.5,0.6435,1.1102,1.3588
+-1,0.7170,1.1967,1.4407
+-0.5,0.7884,1.2800,1.5206
+0,0.8594,1.3624,1.6000
+0.5,0.9316,1.4463,1.6806
+1,1.0036,1.5302,1.7611
+1.5,1.0745,1.6133,1.8405
+2,1.1450,1.6962,1.9198
+2.5,1.2157,1.7794,1.9999
+3,1.2864,1.8625,2.0800
+3.5,1.3570,1.9461,2.1603
+4,1.4267,2.0289,2.2397
+4.5,1.4955,2.1107,2.3184
+5,1.5606,2.1891,2.3936
+5.5,1.6193,2.2616,2.4628
+6,1.6721,2.3281,2.5257
+6.5,1.7190,2.3883,2.5814
+7,1.7599,2.4418,2.6302
+7.5,1.7935,2.4865,2.6706

@@ -17,7 +17,7 @@ data class StockInfo(
 
 private val STOCKS = mapOf(
     "vision3_50d" to StockInfo(50, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 6f, 0.075f),
-    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 8f, 0.08f, tungsten = true),
+    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 8f, 0.086f, tungsten = true),
     "vision3_250d" to StockInfo(250, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 8f, 0.079f),
     "vision3_500t" to StockInfo(500, true, floatArrayOf(0.13f, 0.04f, 0.008f), 0.045f, 10f, 0.086f, tungsten = true),
     "ektachrome_100d" to StockInfo(100, grainUm = 7f, grainStops = 0.088f),

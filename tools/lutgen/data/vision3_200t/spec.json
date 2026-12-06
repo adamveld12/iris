@@ -1,0 +1,241 @@
+{
+  "source": "KODAK VISION3 200T Color Negative Film 5213 / 7213, Technical Data H-1-5213t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-200T-Color-Negative-Film-7213-TECHNICAL-DATA.pdf (committed as datasheet.pdf next to this file)",
+  "charts": {
+    "sensitometry": {
+      "title": "Sensitometric curves (3200K tungsten 1/50 s, ECN-2, Status M-style densitometry): density per layer vs camera stops, 0 = normal exposure (taken as 18% grey)",
+      "page": 4,
+      "xname": "stops",
+      "x": {
+        "cal": [
+          [
+            357.5,
+            -8
+          ],
+          [
+            542.1,
+            8
+          ]
+        ]
+      },
+      "y": {
+        "density": {
+          "cal": [
+            [
+              304.9,
+              0
+            ],
+            [
+              181.9,
+              2
+            ]
+          ]
+        }
+      },
+      "xs": [
+        -8,
+        -7.5,
+        -7,
+        -6.5,
+        -6,
+        -5.5,
+        -5,
+        -4.5,
+        -4,
+        -3.5,
+        -3,
+        -2.5,
+        -2,
+        -1.5,
+        -1,
+        -0.5,
+        0,
+        0.5,
+        1,
+        1.5,
+        2,
+        2.5,
+        3,
+        3.5,
+        4,
+        4.5,
+        5,
+        5.5,
+        6,
+        6.5,
+        7,
+        7.5,
+        8
+      ],
+      "series": {
+        "R": {
+          "drawing": 62,
+          "y": "density"
+        },
+        "G": {
+          "drawing": 63,
+          "y": "density"
+        },
+        "B": {
+          "drawing": 64,
+          "y": "density"
+        }
+      }
+    },
+    "granularity": {
+      "title": "Diffuse rms granularity (48 um aperture, ECN-2): density per layer and granularity sigma D per layer (rms granularity = 1000 x sigma D) vs log relative exposure",
+      "page": 4,
+      "xname": "log_exposure",
+      "x": {
+        "cal": [
+          [
+            105.4,
+            1
+          ],
+          [
+            215.7,
+            4
+          ]
+        ]
+      },
+      "y": {
+        "density": {
+          "cal": [
+            [
+              337.4,
+              0
+            ],
+            [
+              153.4,
+              3
+            ]
+          ]
+        },
+        "sigma": {
+          "cal": [
+            [
+              337.4,
+              0.001
+            ],
+            [
+              221.65,
+              0.1
+            ]
+          ],
+          "scale": "log"
+        }
+      },
+      "xs": [
+        0,
+        0.25,
+        0.5,
+        0.75,
+        1,
+        1.25,
+        1.5,
+        1.75,
+        2,
+        2.25,
+        2.5,
+        2.75,
+        3,
+        3.25,
+        3.5,
+        3.75,
+        4,
+        4.25,
+        4.5,
+        4.75,
+        5
+      ],
+      "series": {
+        "D_R": {
+          "drawing": 58,
+          "y": "density"
+        },
+        "D_G": {
+          "drawing": 59,
+          "y": "density"
+        },
+        "D_B": {
+          "drawing": 60,
+          "y": "density"
+        },
+        "sigma_R": {
+          "drawing": 3,
+          "y": "sigma"
+        },
+        "sigma_G": {
+          "drawing": 56,
+          "y": "sigma"
+        },
+        "sigma_B": {
+          "drawing": 57,
+          "y": "sigma"
+        }
+      }
+    },
+    "mtf": {
+      "title": "Modulation transfer function: response (%) per layer vs spatial frequency (cycles/mm)",
+      "page": 3,
+      "xname": "cycles_per_mm",
+      "x": {
+        "cal": [
+          [
+            433.6,
+            10
+          ],
+          [
+            506.5,
+            100
+          ]
+        ],
+        "scale": "log"
+      },
+      "y": {
+        "response": {
+          "cal": [
+            [
+              449.8,
+              10
+            ],
+            [
+              383.2,
+              100
+            ]
+          ],
+          "scale": "log"
+        }
+      },
+      "xs": [
+        3.5,
+        4,
+        5,
+        6,
+        8,
+        10,
+        15,
+        20,
+        30,
+        40,
+        50,
+        60,
+        70,
+        75
+      ],
+      "series": {
+        "R": {
+          "drawing": 51,
+          "y": "response"
+        },
+        "G": {
+          "drawing": 50,
+          "y": "response"
+        },
+        "B": {
+          "drawing": 49,
+          "y": "response"
+        }
+      }
+    }
+  }
+}

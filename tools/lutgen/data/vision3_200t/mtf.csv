@@ -1,0 +1,17 @@
+# KODAK VISION3 200T Color Negative Film 5213 / 7213, Technical Data H-1-5213t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-200T-Color-Negative-Film-7213-TECHNICAL-DATA.pdf (committed as datasheet.pdf next to this file)
+# Modulation transfer function: response (%) per layer vs spatial frequency (cycles/mm). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+cycles_per_mm,R,G,B
+3.5,102.6887,103.0107,98.4924
+4,102.2038,103.1506,98.5843
+5,101.6672,103.7092,99.2596
+6,102.1979,105.1425,101.2977
+8,102.2157,108.0562,105.9921
+10,98.2746,108.7476,108.1945
+15,100.5450,109.0445,111.3072
+20,88.7917,104.0859,109.0680
+30,67.4366,87.4570,93.8707
+40,46.5384,68.0326,79.7372
+50,34.1083,55.1165,67.4760
+60,26.8290,46.9966,55.4919
+70,21.9241,41.1425,45.7772
+75,20.0302,38.7662,41.9791
