@@ -1,4 +1,4 @@
-# KODAK VISION3 500T Color Negative Film 5219 / 7219 / SO-219, Technical Data H-1-5219t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-500T-Color-Negative-Film-7219-TECHNICAL-DATA.pdf
+# KODAK VISION3 500T Color Negative Film 5219 / 7219 / SO-219, Technical Data H-1-5219t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-500T-Color-Negative-Film-7219-TECHNICAL-DATA.pdf (committed as datasheet.pdf next to this file)
 # Modulation transfer function: response (%) per layer vs spatial frequency (cycles/mm). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
 cycles_per_mm,R,G,B
 3.5,102.6214,103.6780,104.4954
