@@ -1,0 +1,22 @@
+# KODAK VISION3 50D Color Negative Film 5203 / 7203, Technical Data H-1-5203t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf, committed as tools/lutgen/data/vision3_50d/datasheet.pdf
+# Diffuse rms granularity (48 um aperture, ECN-2): density per layer and granularity sigma D per layer (rms granularity = 1000 x sigma D) vs log relative exposure. Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+log_exposure,D_R,D_G,D_B,sigma_R,sigma_G,sigma_B
+0.25,0.1794,0.6173,0.9076,0.0021,0.0020,0.0037
+0.5,0.1799,0.6173,0.9101,0.0023,0.0023,0.0045
+0.75,0.1824,0.6203,0.9247,0.0024,0.0024,0.0068
+1,0.1989,0.6448,0.9821,0.0036,0.0043,0.0118
+1.25,0.2724,0.7519,1.1011,0.0063,0.0067,0.0116
+1.5,0.4103,0.8823,1.2161,0.0062,0.0056,0.0093
+1.75,0.5488,1.0224,1.3372,0.0047,0.0052,0.0101
+2,0.6797,1.1674,1.4767,0.0048,0.0048,0.0103
+2.25,0.8103,1.3184,1.6194,0.0047,0.0047,0.0095
+2.5,0.9432,1.4624,1.7798,0.0046,0.0044,0.0088
+2.75,1.0756,1.6049,1.9308,0.0048,0.0044,0.0083
+3,1.2221,1.7735,2.0829,0.0045,0.0047,0.0087
+3.25,1.3631,1.9330,2.2219,0.0042,0.0046,0.0084
+3.5,1.5030,2.0855,2.3614,0.0038,0.0048,0.0082
+3.75,1.6399,2.2315,2.5045,0.0035,0.0047,0.0075
+4,1.7638,2.3675,2.6384,0.0032,0.0043,0.0066
+4.25,1.8612,2.4820,2.7428,0.0028,0.0037,0.0060
+4.5,1.9302,2.5584,2.8123,0.0026,0.0037,0.0055
+4.75,1.9742,2.6058,2.8552,0.0024,0.0037,0.0046

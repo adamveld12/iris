@@ -1,0 +1,32 @@
+{
+  "source": "KODAK VISION3 50D Color Negative Film 5203 / 7203, Technical Data H-1-5203t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf, committed as tools/lutgen/data/vision3_50d/datasheet.pdf",
+  "charts": {
+    "sensitometry": {
+      "title": "Sensitometric curves (5500K daylight 1/50 s, ECN-2, Status M densitometry): density per layer vs camera stops, 0 = normal exposure (taken as 18% grey)",
+      "page": 4, "xname": "stops",
+      "x": {"cal": [[356.1, -8], [540.6, 8]]},
+      "y": {"density": {"cal": [[306.8, 0], [182.6, 2]]}},
+      "xs": [-8, -7.5, -7, -6.5, -6, -5.5, -5, -4.5, -4, -3.5, -3, -2.5, -2, -1.5, -1, -0.5, 0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8],
+      "series": {"R": {"drawing": 74, "y": "density"}, "G": {"drawing": 75, "y": "density"}, "B": {"drawing": 76, "y": "density"}}
+    },
+    "granularity": {
+      "title": "Diffuse rms granularity (48 um aperture, ECN-2): density per layer and granularity sigma D per layer (rms granularity = 1000 x sigma D) vs log relative exposure",
+      "page": 4, "xname": "log_exposure",
+      "x": {"cal": [[66.8, 0], [251.5, 5]]},
+      "y": {"density": {"cal": [[341.6, 0], [157.1, 3]]}, "sigma": {"cal": [[225.45, 0.1], [341.55, 0.001]], "scale": "log"}},
+      "xs": [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5, 4.75, 5],
+      "series": {
+        "D_R": {"drawing": 50, "y": "density"}, "D_G": {"drawing": 49, "y": "density"}, "D_B": {"drawing": 51, "y": "density"},
+        "sigma_R": {"drawing": 46, "y": "sigma"}, "sigma_G": {"drawing": 47, "y": "sigma"}, "sigma_B": {"drawing": 48, "y": "sigma"}
+      }
+    },
+    "mtf": {
+      "title": "Modulation transfer function: response (%) per layer vs spatial frequency (cycles/mm)",
+      "page": 3, "xname": "cycles_per_mm",
+      "x": {"cal": [[360.7, 1], [503.0, 100]], "scale": "log"},
+      "y": {"response": {"cal": [[489.9, 1], [357.0, 100]], "scale": "log"}},
+      "xs": [3.5, 4, 5, 6, 8, 10, 15, 20, 30, 40, 50, 60, 70, 75],
+      "series": {"R": {"drawing": 47, "y": "response"}, "G": {"drawing": 45, "y": "response"}, "B": {"drawing": 46, "y": "response"}}
+    }
+  }
+}

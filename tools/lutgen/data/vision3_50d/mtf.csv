@@ -1,0 +1,17 @@
+# KODAK VISION3 50D Color Negative Film 5203 / 7203, Technical Data H-1-5203t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf, committed as tools/lutgen/data/vision3_50d/datasheet.pdf
+# Modulation transfer function: response (%) per layer vs spatial frequency (cycles/mm). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+cycles_per_mm,R,G,B
+3.5,99.7801,100.0047,98.6678
+4,99.2575,99.3502,97.7903
+5,98.6122,98.5923,96.5504
+6,98.5908,98.7863,96.1080
+8,99.8588,100.4233,96.2101
+10,101.8564,102.0032,95.6253
+15,98.8963,100.8904,84.7705
+20,86.0021,90.4416,73.7382
+30,61.3631,69.2962,56.7190
+40,43.5946,54.6694,46.8068
+50,31.1717,42.6448,39.2485
+60,21.4059,31.2177,32.3101
+70,14.8587,22.8377,26.8062
+75,12.6066,19.8365,24.6458
