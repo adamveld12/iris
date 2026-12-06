@@ -426,7 +426,6 @@ class FilmRenderer {
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uLeak"), fx.leakDirX, fx.leakDirY, fx.leakIntensity, fx.leakHue)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDust"), format.dust)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uDustSeed"), fx.dustSeed)
-        GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uScratch"), 3, fx.scratches, 0)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uTilt"), tilt)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uNegative"), if (negative) 1f else 0f)
         GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uHalK"), 1, halation, 0)

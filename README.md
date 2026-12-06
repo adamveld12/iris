@@ -11,7 +11,7 @@ Pick a format and a film stock, record, and each clip is saved to your gallery r
 
 - **Two formats**: Super 8 (18 fps, 1/40 s shutter, coarser grain, stronger softness, weave and fade) and 16mm (24 fps, 1/50 s shutter, finer and subtler)
 - **Seven film stocks**: Vision3 50D, 200T, 250D and 500T, Ektachrome 100D, Tri-X (black and white) and Kodachrome-inspired, each an in-house 3D LUT with its own grain and halation, built from Kodak's published datasheet curves (Kodachrome-inspired excepted)
-- **Film effects**, rendered every frame in one OpenGL ES 3.0 shader: moving grain, halation, gate weave, flicker, vignette, exposure drift, colour fringing, lens flare, light leaks, edge fog, hairs in the gate (switchable), dust and scratches, and a faded print tone
+- **Film effects**, rendered every frame in one OpenGL ES 3.0 shader: moving grain, halation, gate weave, flicker, vignette, exposure drift, colour fringing, lens flare, light leaks, edge fog, hairs in the gate (switchable), dust, and a faded print tone
 - **Optional film gate overlay** with sprocket hole and neighbouring frames, off by default
 - **Camera-style controls**: automatic exposure on a fixed film shutter with an f-stop needle, AE lock, Backlight +1, 85 filter (Daylight or Tungsten), power zoom, manual focus with a split-image aid, and fade in and out
 - **Sound** from the microphone, recorded as AAC alongside the video

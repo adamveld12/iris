@@ -5,8 +5,6 @@ data class FrameFx(val weaveX: Float, val weaveY: Float, val flicker: Float,
     val leakDirX: Float, val leakDirY: Float, val leakIntensity: Float, val leakHue: Float, val dustSeed: Float,
     /** Grain texture lookup as (offset x, y in texels, cos, sin of a quarter-turn rotation). */
     val grain: FloatArray,
-    /** Three scratch slots as (x, signed opacity, y start, y end); opacity 0 when a slot is off. */
-    val scratches: FloatArray,
     /** Exposure drift as (gradient dir x, dir y, gradient strength, overall level). */
     val drift: FloatArray,
     /** Hair in the gate as (x, y, angle, length, signed strength: light +, dark -; curl phase, radius, turns); zeros when absent. */
@@ -28,23 +26,6 @@ private fun smoothNoise(t: Float, seed: Int): Float {
     val f = t - i
     val s = f * f * (3 - 2 * f)
     return hash(i, seed) * (1 - s) + hash(i + 1, seed) * s
-}
-
-private val SCRATCH_FRAMES = intArrayOf(7, 12, 19)
-
-/** Each slot holds one scratch for a whole epoch of [SCRATCH_FRAMES] frames, drifting slowly sideways, then picks again. */
-private fun scratches(format: Format, frame: Int, seed: Int): FloatArray = FloatArray(12).also { out ->
-    for (k in 0..2) {
-        val f = frame + k * 5
-        val epoch = f / SCRATCH_FRAMES[k]
-        val s = seed + 100 + k * 7
-        if (hash(epoch, s) >= 0.5f * format.scratch) continue
-        val y0 = hash(epoch, s + 5) * 0.5f
-        out[k * 4] = 0.05f + 0.9f * hash(epoch, s + 1) + (hash(epoch, s + 2) - 0.5f) * 0.0008f * (f % SCRATCH_FRAMES[k])
-        out[k * 4 + 1] = (if (hash(epoch, s + 3) < 0.8f) 1f else -1f) * (0.12f + 0.25f * hash(epoch, s + 4))
-        out[k * 4 + 2] = y0
-        out[k * 4 + 3] = y0 + 0.3f + 0.5f * hash(epoch, s + 6)
-    }
 }
 
 /** Uneven exposure that wanders over seconds: a gradient from a slowly turning direction, plus an overall level. */
@@ -127,7 +108,7 @@ fun frameFx(format: Format, frame: Int, seed: Int, negative: Boolean, hair: Bool
         Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
         env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f,
         grainFx(frame, seed),
-        scratches(format, frame, seed), drift(format, frame, seed), if (hair) gateHair(format, frame.toFloat() / format.fps, seed, negative) else FloatArray(8),
+        drift(format, frame, seed), if (hair) gateHair(format, frame.toFloat() / format.fps, seed, negative) else FloatArray(8),
         edgeFog(format, frame.toFloat() / format.fps, seed)
     )
 }

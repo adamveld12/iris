@@ -83,7 +83,7 @@ Each stock is a `.cube` 3D LUT (33³) with default halation and grain-strength v
 
 ### 5.3 Effects
 Applied every frame, in this order:
-`camera frame → stock LUT → halation → softness → vignette → flicker → gate weave → light leaks → dust & scratches → grain`
+`camera frame → stock LUT → halation → softness → vignette → flicker → gate weave → light leaks → dust → grain`
 
 | Effect | Notes |
 |---|---|
@@ -93,7 +93,7 @@ Applied every frame, in this order:
 | Halation | Red/orange glow around highlights |
 | Vignette + soft corners | Darker, blurrier edges |
 | Light leaks | Occasional orange/red flashes; random timing |
-| Dust & scratches | Overlay textures, randomly placed per frame |
+| Dust | Overlay textures, randomly placed per frame |
 
 ### 5.4 Recipes
 - Recipe = format + stock + effect settings (LUT intensity, grain, weave, flicker, halation, vignette, leaks, dust).
@@ -166,6 +166,6 @@ Applied every frame, in this order:
 
 ## 12. Open Questions & Risks
 - Where the LUTs come from (making them yourself vs licensing).
-- Creating dust, scratch, and light-leak textures that don't visibly repeat.
+- Creating dust and light-leak textures that don't visibly repeat.
 - Whether clips with matching settings can always be concatenated without re-encoding (they can't if the stock or format changed mid-cartridge with "Locked per cartridge" off).
 - Heat during a full 3-minute cartridge with all effects on at 720p, on low-end devices.
