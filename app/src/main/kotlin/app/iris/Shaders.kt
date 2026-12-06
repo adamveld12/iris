@@ -149,14 +149,23 @@ vec3 gate(vec3 c, vec2 gv, float px) {
     c *= 1.0 - 0.3 * smoothstep(0.2, 0.5, p.x) * edge;
     c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
     c = mix(border, c, window);
-    // Light spilling round the hole: exposure E falls off from the edge (distances in 1803-px frame-height units), hottest on the picture side
-    // and its top corner, thinner and redder on the bottom, with static patches; it runs from dark red fringe via orange to a warm white core.
+    // Light spilling round the hole (distances in 1803-px frame-height units): a hairline hot core, hottest on the picture side and its top
+    // corner, plus ragged flame tongues licking outward (domain-warped fBm along the perimeter angle) that jump each frame with [uDustSeed].
+    // Exposure e runs through a ramp from dark red fringe via orange to a warm white core; bottom edge redder; mono stays neutral.
     vec2 n = q / uHole.zw;
     float chroma = (max(uRim.r, max(uRim.g, uRim.b)) - min(uRim.r, min(uRim.g, uRim.b))) / max(uRim.r, max(uRim.g, uRim.b));
     float hot = smoothstep(0.0, 0.9, n.x);
     float spot = smoothstep(0.5, 0.95, n.x) * smoothstep(0.5, 0.95, n.y);
     float d = max(sh, 0.0) * 1803.0;
-    float e = (2.2 + 7.0 * hot + 4.0 * spot) * mix(0.4, 1.0, smoothstep(0.3, 0.65, vnoise(q * 9.0 + vec2(hy * 290.0, 9.0)))) * max(uRim.r, max(uRim.g, uRim.b)) / 0.9 * exp(-d / mix(3.0, 6.0, hot));
+    float ang = atan(n.y, n.x);
+    vec2 off = vec2(hash(vec2(uDustSeed, 61.0)), hash(vec2(uDustSeed, 62.0))) * 100.0;
+    vec2 fa = vec2(ang * 30.0 + hy * 500.0, d * 0.08) + off;
+    fa.x += (vnoise(fa * 0.5 + vec2(3.0, 0.0)) - 0.5) * 3.0;
+    float fl = 0.5 * vnoise(fa) + 0.3 * vnoise(fa * 2.0) + 0.2 * vnoise(fa * 4.0);
+    float reach = (6.0 + 13.0 * hot + 8.0 * spot) * mix(0.3, 1.3, smoothstep(0.35, 0.75, vnoise(vec2(ang * 5.0 + off.x, hy * 300.0 + off.y))));
+    float tongue = clamp(1.0 - d / (reach * (0.3 + 1.4 * fl * fl)), 0.0, 1.0);
+    float e = ((1.5 + 5.0 * hot + 2.5 * spot) * exp(-d / mix(1.0, 2.0, hot)) + (1.4 + 1.2 * hot + 0.8 * spot) * tongue * tongue)
+        * mix(0.4, 1.0, smoothstep(0.3, 0.65, vnoise(q * 9.0 + vec2(hy * 290.0, 9.0)))) * max(uRim.r, max(uRim.g, uRim.b)) / 0.9;
     vec3 yellow = mix(uRim, min(uRim * vec3(1.0, 1.6, 2.2), 1.0), chroma);
     vec3 rim = mix(mix(uRim * 0.55, yellow, smoothstep(0.15, 0.7, e)), mix(vec3(1.0), vec3(1.0, 0.95, 0.75), min(chroma / 0.8, 1.0)), smoothstep(1.2, 2.6, e));
     rim *= mix(vec3(1.0), mix(vec3(1.0, 0.7, 0.35), vec3(1.0, 0.9, 0.7), n.y * 0.5 + 0.5), chroma * (1.0 - hot));
