@@ -60,7 +60,7 @@ private fun drift(format: Format, frame: Int, seed: Int): FloatArray {
 private const val HAIR_WINDOW = 30f
 
 /**
- * A hair in the gate: each 30 s window holds one with probability 0.9, lasting 12-27 s (about 58% of the time) within the window
+ * A hair in the gate: each 30 s window holds one with probability 0.63, lasting 12-27 s (about 40% of the time) within the window
  * near a frame edge. Strength scales with the format's dust.
  */
 private fun gateHair(format: Format, seconds: Float, seed: Int, negative: Boolean): FloatArray {
@@ -69,7 +69,7 @@ private fun gateHair(format: Format, seconds: Float, seed: Int, negative: Boolea
     val duration = 12f + 15f * hash(epoch, s + 1)
     val start = epoch * HAIR_WINDOW + hash(epoch, s) * (HAIR_WINDOW - duration)
     val out = FloatArray(8)
-    if (hash(epoch, s + 2) >= 0.9f || seconds < start || seconds > start + duration) return out
+    if (hash(epoch, s + 2) >= 0.63f || seconds < start || seconds > start + duration) return out
     val edge = (hash(epoch, s + 3) * 4).toInt()
     val along = 0.15f + 0.7f * hash(epoch, s + 4)
     val inset = 0.02f + 0.07f * hash(epoch, s + 5)
