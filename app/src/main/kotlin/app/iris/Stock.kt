@@ -3,7 +3,7 @@ package app.iris
 /**
  * Per-stock facts that are not in its LUT: [speed] is the film speed (ISO); [negative] stocks (Vision3) show dirt on the film as
  * white on the print, reversal stocks as dark; [halation] is the RGB fraction of light reflected back off the film base into each
- * layer, spread over a Gaussian radius of [halationMm] mm (green layer; red is 1.4x, blue 0.7x). [grainUm] is the grain cell size on the
+ * layer (fitted to the datasheet MTF below 30 cycles/mm where there is one; rem-jet stocks show none, so they get a faint 2%), spread over a Gaussian radius of [halationMm] mm (green layer; red is 1.4x, blue 0.7x). [grainUm] is the grain cell size on the
  * film in micrometres and [grainStops] the grain noise sigma in stops of exposure at mid-grey (starting estimates, except the datasheet stocks: see tools/lutgen/data/<stock>/NOTES.md); a [mono] stock has
  * one grain pattern for all three channels.
  */
@@ -16,13 +16,13 @@ data class StockInfo(
 )
 
 private val STOCKS = mapOf(
-    "vision3_50d" to StockInfo(50, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 6f, 0.075f),
-    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 8f, 0.086f, tungsten = true),
-    "vision3_250d" to StockInfo(250, true, floatArrayOf(0.10f, 0.03f, 0.006f), 0.045f, 8f, 0.079f),
-    "vision3_500t" to StockInfo(500, true, floatArrayOf(0.13f, 0.04f, 0.008f), 0.045f, 10f, 0.086f, tungsten = true),
-    "ektachrome_100d" to StockInfo(100, grainUm = 7f, grainStops = 0.088f),
-    "tri_x" to StockInfo(200, halation = floatArrayOf(0.04f, 0.04f, 0.04f), grainUm = 12f, grainStops = 0.03f, mono = true),
-    "kodachrome_inspired" to StockInfo(64, grainUm = 5f, grainStops = 0.05f)
+    "vision3_50d" to StockInfo(50, true, floatArrayOf(0.02f, 0.006f, 0.001f), 0.045f, 6f, 0.075f),
+    "vision3_200t" to StockInfo(200, true, floatArrayOf(0.02f, 0.006f, 0.001f), 0.045f, 8f, 0.086f, tungsten = true),
+    "vision3_250d" to StockInfo(250, true, floatArrayOf(0.02f, 0.006f, 0.001f), 0.045f, 8f, 0.079f),
+    "vision3_500t" to StockInfo(500, true, floatArrayOf(0.02f, 0.006f, 0.001f), 0.045f, 10f, 0.086f, tungsten = true),
+    "ektachrome_100d" to StockInfo(100, halation = floatArrayOf(0.21f, 0.12f, 0.10f), halationMm = 0.045f, grainUm = 7f, grainStops = 0.088f),
+    "tri_x" to StockInfo(200, halation = floatArrayOf(0.12f, 0.12f, 0.12f), grainUm = 12f, grainStops = 0.03f, mono = true),
+    "kodachrome_inspired" to StockInfo(64, halation = floatArrayOf(0.02f, 0.006f, 0.001f), grainUm = 5f, grainStops = 0.05f)
 )
 
 /** Facts about a stock from its versioned id such as `vision3_500t@1`; unknown stocks count as ISO 100. */
