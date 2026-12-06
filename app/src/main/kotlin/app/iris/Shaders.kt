@@ -76,7 +76,6 @@ uniform vec4 uDrift;
 uniform vec4 uLeak;
 uniform float uDust;
 uniform float uDustSeed;
-uniform vec4 uScratch[3];
 uniform float uTilt;
 uniform float uNegative;
 uniform vec3 uHalK;
@@ -312,14 +311,6 @@ void main() {
     c *= exp2(uGrainK.y * (1.0 - smoothstep(1.5, 3.0, gs)) * (uGrainK.z > 0.5 ? g.ggg : g));
     c = texture(uLut, logExposure(c) * ((uLutSize - 1.0) / uLutSize) + 0.5 / uLutSize).rgb;
     c = fade(c, uFade);
-    for (int k = 0; k < 3; k++) { // vertical scratches, about 1px wide, wobbling and partial height
-        vec4 s = uScratch[k];
-        if (s.y == 0.0) continue;
-        float wob = sin(vP.y * 9.0 + s.x * 40.0) * 0.0015 + sin(vP.y * 23.0 + s.x * 17.0) * 0.0006;
-        float line = 1.0 - smoothstep(0.0, px * 1.3, abs(vP.x - s.x - wob));
-        float seg = smoothstep(s.z, s.z + 0.04, vP.y) * (1.0 - smoothstep(s.w - 0.04, s.w, vP.y));
-        c = mix(c, vec3(step(0.0, s.y * (uNegative - 0.5))), abs(s.y) * line * seg);
-    }
     if (uDust > 0.0) for (int k = 0; k < 8; k++) { // dust: per-frame irregular specks, mostly dark
         float fk = float(k);
         vec2 pos = vec2(hash(vec2(fk, uDustSeed)), hash(vec2(fk + 20.0, uDustSeed)));
