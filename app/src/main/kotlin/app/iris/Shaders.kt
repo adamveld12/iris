@@ -117,8 +117,8 @@ vec3 fade(vec3 c, float f) {
     // Split tone in the shadows only: a slight push toward blue/purple.
     return c + (1.0 - smoothstep(0.0, 0.4, dot(c, vec3(0.299, 0.587, 0.114)))) * f * vec3(0.012, 0.0, 0.04);
 }
-// Film gate, attached to the (weaving) image at [gv]: slightly tilted, soft ragged-edged frame window with a bulging, darker right edge,
-// dark notches and clumps in the corners, the image spilling faintly past the edge, thin frame lines with slivers of the adjacent
+// Film gate, attached to the (weaving) image at [gv]: slightly tilted, crisp frame window with a slightly bulging edge,
+// small dark burrs in the corners, thin frame lines with slivers of the adjacent
 // frames above and below (the film stage has already processed them: [c] there is the neighbouring frame), and a left sprocket hole (sized and
 // placed per format) with an uneven two-tone rim of light in the stock's colour [uRim]; [px] is the output pixel height.
 vec2 gatePos(vec2 gv) {
@@ -137,23 +137,22 @@ float flameField(vec2 fa) {
 }
 vec3 gate(vec3 c, vec2 gv, float px) {
     vec2 p = gatePos(gv);
-    vec2 a = abs(p);
-    float corner = smoothstep(0.55, 1.0, a.x / 0.585) * smoothstep(0.55, 1.0, a.y / 0.42);
-    float rough = (vnoise(p * 18.0) - 0.5) * 0.008 + (vnoise(p * 70.0) - 0.5) * 0.03 * corner;
+    float rough = (vnoise(p * 18.0) - 0.5) * 0.004;
     float bulge = smoothstep(0.0, 0.4, p.x) * 0.014 * (1.0 - 4.0 * p.y * p.y);
-    float sdw = sdBox(p - vec2(bulge, 0.0), vec2(0.585, 0.42), 0.05) + rough;
-    float window = 1.0 - smoothstep(-0.004, 0.007, sdw);
+    float sdw = sdBox(p - vec2(bulge, 0.0), vec2(0.585, 0.42), 0.012) + rough;
+    float window = 1.0 - smoothstep(-0.75 * px, 0.75 * px, sdw);
+    // Small crisp dark burr at each window corner: a thresholded noise blob, different per corner, static.
+    vec2 cs = sign(p);
+    vec2 cp = (p - cs * vec2(0.585, 0.42)) / 0.022;
+    float burr = 0.65 * vnoise(cp * 2.5 + cs * 7.0) + 0.5 * (1.0 - length(cp)) - 0.45;
+    window *= 1.0 - smoothstep(-0.75 * px, 0.75 * px, burr * 0.022);
     vec3 border = vec3(0.025, 0.018, 0.012);
     border = mix(border, c, sliverBand(p));
-    border += c * 0.45 * exp(-max(sdw, 0.0) * 90.0);
     float sg = sign(p.y);
     float hy = sg * uHole.y;
     vec2 q = p - vec2(uHole.x, 0.0) - vec2(0.0, hy);
     // Slightly wobbly outline and a different corner radius per corner.
     float sh = sdBox(q, uHole.zw, uHole.w * (0.14 + 0.12 * hash(step(0.0, q) + vec2(hy * 17.0, 0.0)))) + (vnoise(q * 45.0 + vec2(hy * 340.0, 3.1)) - 0.5) * 1.6 * px;
-    float edge = smoothstep(-0.12, 0.0, sdw);
-    c *= 1.0 - 0.3 * smoothstep(0.2, 0.5, p.x) * edge;
-    c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
     c = mix(border, c, window);
     // Light spilling round the hole (distances in 1803-px frame-height units): a hairline hot core, hottest on the picture side and its top
     // corner, plus ragged flame tongues licking outward (domain-warped fBm along the perimeter angle) that jump each frame with [uDustSeed] (80% seeded, 20% static, to calm the motion).
