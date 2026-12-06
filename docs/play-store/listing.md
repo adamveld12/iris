@@ -20,7 +20,7 @@ Shoot video with the look of Super 8 and 16mm film. Free, no ads, no tracking.
 
 ## Full description (max 4000)
 
-1900 characters. Every claim below is in the code or [PRD](../iris-prd.md); keep it that way when features change.
+1976 characters. Every claim below is in the code or [PRD](../iris-prd.md); keep it that way when features change.
 
 ```
 Iris is a plain video camera with the look of Super 8 and 16mm film. Pick a format and a stock, record, and every clip is saved to your gallery right away.
@@ -31,16 +31,17 @@ TWO FORMATS
 - Super 8: 18 fps, a 1/40 s shutter, coarse grain, soft image, visible gate weave and flicker, a strong vignette and faded colour.
 - 16mm: 24 fps, a 1/50 s shutter, finer grain and a subtler version of every effect.
 
-SIX FILM STOCKS
+SEVEN FILM STOCKS
 - Vision3 50D: clean, fine, daylight-balanced.
 - Vision3 200T: everyday, tungsten-balanced.
+- Vision3 250D: daylight-balanced, fine grain, clean colour.
 - Vision3 500T: low light, more grain, a cinematic night look.
 - Ektachrome 100D: punchy slide-film colour.
 - Tri-X: black and white, contrasty.
 - Kodachrome-inspired: classic home-movie colour.
 
 REAL FILM EFFECTS
-Moving grain, halation around bright lights, gate weave, flicker, vignette, exposure drift, colour fringing, lens flare, light leaks, edge fog, hairs in the gate, dust and scratches, and a faded print tone. An optional film gate overlay adds the sprocket hole and the neighbouring frames.
+Moving grain, halation around bright lights, gate weave, flicker, vignette, exposure drift, colour fringing, lens flare, light leaks, edge fog, hairs in the gate (switchable), dust and scratches, and a faded print tone. An optional film gate overlay adds the sprocket hole and the neighbouring frames.
 
 CONTROLS LIKE A FILM CAMERA
 - Automatic exposure on a fixed film shutter, with an f-stop needle.

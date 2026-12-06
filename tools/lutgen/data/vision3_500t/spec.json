@@ -1,5 +1,5 @@
 {
-  "source": "KODAK VISION3 500T Color Negative Film 5219 / 7219 / SO-219, Technical Data H-1-5219t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-500T-Color-Negative-Film-7219-TECHNICAL-DATA.pdf",
+  "source": "KODAK VISION3 500T Color Negative Film 5219 / 7219 / SO-219, Technical Data H-1-5219t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-500T-Color-Negative-Film-7219-TECHNICAL-DATA.pdf (committed as datasheet.pdf next to this file)",
   "charts": {
     "sensitometry": {
       "title": "Sensitometric curves (3200K tungsten 1/50 s, ECN-2, Status M-style densitometry): density per layer vs camera stops, 0 = normal exposure (taken as 18% grey)",
