@@ -1,4 +1,4 @@
-# KODAK VISION Color Print Film 2383 (digitised, not yet applied)
+# KODAK VISION Color Print Film 2383 (digitised, applied to the Vision3 negatives)
 
 ## Provenance
 - Datasheet: KODAK VISION Color Print Film / 2383, Technical Data **H-1-2383t, July 2015** (7 pages, Acrobat Distiller 9.5.2; the curves are on page 5). Committed as `datasheet.pdf`.
@@ -43,3 +43,14 @@ Option B, fitted parameters: fit gamma/toe/dmin/dmax/shoulder per channel to the
 - The curves are a sensitometric exposure; a real print is exposed through a negative on a printer with a different light source and flare, so absolute log E is meaningless here and only the shape and relative layer offsets are used.
 - The chart does not show a measured base+fog below the drawn toe: the D-min column is the first drawn point (log E -1.0 for B, -0.4 for R and G, held flat).
 - Print stage on screen is also shaped by projector flare and viewing, none of which is in the datasheet.
+
+## Applied (phase 2)
+Every negative stock (`vision3_50d@4`, `vision3_200t@4`, `vision3_250d@2`, `vision3_500t@5`) now has `"print": {"table": "data/print_2383/sensitometry.csv", "columns": [0, 1, 1]}`: Option A above. Reversal stocks (Ektachrome, Tri-X, Kodachrome-inspired) have no print stage and regenerate byte-identical.
+
+lutgen changes: `load_table` accepts a `log_exposure` first column (converted to stops by dividing by log10 2), the `print` table is loaded like `neg`, and a table stage may set `columns` (per-layer index of the CSV column to use, default `[0, 1, 2]`).
+
+Neutral-ramp fix (the minimum): `columns [0, 1, 1]`, i.e. the blue print layer uses green's curve, the same fix 500T had with its hand-fitted gamma. With the raw R/G/B curves the speed and gamma differences of the real 2383 layers tint the highlights yellow (stop +2 about 0.94 / 0.94 / 0.90) and the shadows; with blue copying green the highlights are neutral. Trying the other variants on all four stocks (raw, B=G, R=G=...) B=G gave the lowest chroma spread on the neutral ramp and the lowest `--check` error on 3 of 4. The printer lights still solve per channel so mid-grey lands on each stock's existing `grey`, so each stock keeps its warm or cool mid-grey cast. `grey`, `mixer`, `dye` and `saturation` are unchanged. The `reference` ramps are also unchanged (they are the previous look), so `--check` now reports the distance from the old look.
+
+`--check` (max abs display error over -4..+2 stops against the old look), old to new: the old files were fitted to their reference so were near zero; new: 50D 0.133, 200T 0.125, 250D 0.128, 500T 0.185. The larger number is the intended contrast change (print gamma about 4.2 against 3.0).
+
+What stayed an estimate: `saturation` and `mixer` (fitted against the old print, not re-tuned), `grey` per stock, the B=G substitution, halation. The real 2383 highlights top out at display about 0.88 (D-min 0.04 to 0.10 plus the toe), so the brightest patch is a little greyer than before; that is the measured film, not a clipping bug.

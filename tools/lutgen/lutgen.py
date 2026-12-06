@@ -24,7 +24,7 @@ def ch(v, i):
 
 
 def table_dens(h, t, i, shape=None):
-    """Density of layer i at log10 exposure h from a datasheet table (stops from grey, one column per layer), linearly interpolated, flat past the ends.
+    """Density of layer i at log10 exposure h from a datasheet table (stops from grey, one column per layer; `columns` in `dens` lets a layer use another's column), linearly interpolated, flat past the ends.
     With `shape` (a column index) layer i keeps its own density at grey but follows that column's curve around it, which keeps the neutral ramp neutral."""
     xs = t["stops"]
 
@@ -38,17 +38,17 @@ def table_dens(h, t, i, shape=None):
 
 
 def load_table(path):
-    """A datasheet CSV (`#` comment lines, header `stops,R,G,B`, or `stops,D` for a monochrome stock) as a table for `table_dens`."""
+    """A datasheet CSV (`#` comment lines, header `stops,R,G,B` or `log_exposure,R,G,B` (log10 E, converted to stops), or `stops,D` for a monochrome stock) as a table for `table_dens`."""
     with open(os.path.join(os.path.dirname(__file__), path)) as f:
-        rows = list(csv.reader(line for line in f if not line.startswith("#")))[1:]
+        head, *rows = csv.reader(line for line in f if not line.startswith("#"))
     cols = list(zip(*[[float(v) for v in r] for r in rows]))
-    return {"stops": cols[0], "density": cols[1:4] if len(cols) > 2 else cols[1:] * 3}
+    return {"stops": [v / LOG2 for v in cols[0]] if head[0] == "log_exposure" else cols[0], "density": cols[1:4] if len(cols) > 2 else cols[1:] * 3}
 
 
 def dens(h, c, i):
     """Density at log10 exposure h: from the stock's datasheet `table` if it has one, else a softplus toe (sharpness `toe`), slope `gamma`, then a shoulder (sharpness `shoulder`) saturating at `dmax`."""
     if "table" in c:
-        return table_dens(h, c["table"], i, c.get("shape"))
+        return table_dens(h, c["table"], ch(c.get("columns", [0, 1, 2]), i), c.get("shape"))
     k = ch(c["toe"], i)
     z = k * (h - ch(c.get("x0", 0.0), i))
     y = ch(c["gamma"], i) * (max(z, 0.0) + math.log10(1 + 10 ** -abs(z))) / k
@@ -136,8 +136,9 @@ def main():
     for path in args.params:
         with open(path) as f:
             p = json.load(f)
-        if "table" in p["neg"]:
-            p["neg"]["table"] = load_table(p["neg"]["table"])
+        for stage in ("neg", "print"):
+            if "table" in p.get(stage, {}):
+                p[stage]["table"] = load_table(p[stage]["table"])
         if args.check:
             print(f"{p['id']}: max ramp error {ramp_error(p):.4f}")
             continue
