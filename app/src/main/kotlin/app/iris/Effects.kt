@@ -41,16 +41,18 @@ private fun drift(format: Format, frame: Int, seed: Int): FloatArray {
 private const val HAIR_WINDOW = 30f
 
 /**
- * A hair in the gate: each 30 s window holds one with probability 0.63, lasting 12-27 s (about 40% of the time) within the window
- * near a frame edge. Strength scales with the format's dust.
+ * A hair in the gate: each 30 s window holds one with probability 0.25, flashing for 1-5 frames (skewed short) near a frame edge.
+ * Strength scales with the format's dust.
  */
-private fun gateHair(format: Format, seconds: Float, seed: Int, negative: Boolean): FloatArray {
-    val epoch = Math.floor((seconds / HAIR_WINDOW).toDouble()).toInt()
+private fun gateHair(format: Format, frame: Int, seed: Int, negative: Boolean): FloatArray {
+    val window = (HAIR_WINDOW * format.fps).toInt()
+    val epoch = Math.floorDiv(frame, window)
     val s = seed + 200
-    val duration = 12f + 15f * hash(epoch, s + 1)
-    val start = epoch * HAIR_WINDOW + hash(epoch, s) * (HAIR_WINDOW - duration)
+    val h = hash(epoch, s + 1)
+    val frames = 1 + (4f * h * h).toInt()
+    val start = epoch * window + (hash(epoch, s) * (window - frames)).toInt()
     val out = FloatArray(8)
-    if (hash(epoch, s + 2) >= 0.63f || seconds < start || seconds > start + duration) return out
+    if (hash(epoch, s + 2) >= 0.25f || frame < start || frame >= start + frames) return out
     val edge = (hash(epoch, s + 3) * 4).toInt()
     val along = 0.15f + 0.7f * hash(epoch, s + 4)
     val inset = 0.02f + 0.07f * hash(epoch, s + 5)
@@ -108,7 +110,7 @@ fun frameFx(format: Format, frame: Int, seed: Int, negative: Boolean, hair: Bool
         Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
         env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f,
         grainFx(frame, seed),
-        drift(format, frame, seed), if (hair) gateHair(format, frame.toFloat() / format.fps, seed, negative) else FloatArray(8),
+        drift(format, frame, seed), if (hair) gateHair(format, frame, seed, negative) else FloatArray(8),
         edgeFog(format, frame.toFloat() / format.fps, seed)
     )
 }
