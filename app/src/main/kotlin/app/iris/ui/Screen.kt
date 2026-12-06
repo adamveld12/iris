@@ -50,7 +50,6 @@ class ScreenActions(
     val onFilter85: (Boolean) -> Unit,
     val onFocusMode: (Boolean) -> Unit,
     val onFocus: (Float) -> Unit,
-    val onZoom: (Float) -> Unit,
     val onRecord: () -> Unit,
     val onInteraction: () -> Unit,
     /** Creates the GL surface view the camera image is drawn on. */
@@ -88,7 +87,6 @@ private fun Viewfinding(state: State, send: (Event) -> Unit, actions: ScreenActi
             val now = System.nanoTime()
             send(Event.ZoomTick((now - last) / 1e9f))
             last = now
-            actions.onZoom(state.zoom)
         }
     }
     LaunchedEffect(state.recording) {

@@ -30,7 +30,10 @@ class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
     private var renderer: FilmRenderer? = null
     private var surface: Surface? = null
-    private fun send(e: Event) { state = reduce(state, e) }
+    private fun send(e: Event) {
+        state = reduce(state, e)
+        if (e is Event.ZoomTick) camera.setLinearZoom(state.zoom)
+    }
     private fun applyCamera() {
         applyFrameRate()
         send(Event.ManualFocus(camera.manualFocus))
@@ -125,7 +128,6 @@ class MainActivity : ComponentActivity() {
             send(Event.Focus(it))
             camera.setFocus(state.focus)
         },
-        onZoom = { camera.setLinearZoom(it) },
         onRecord = { if (state.recording) stopRecording() else startRecording() },
         onInteraction = { send(Event.Interaction(SystemClock.elapsedRealtime())) },
         createViewfinder = ::createViewfinder,
