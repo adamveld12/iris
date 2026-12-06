@@ -314,7 +314,7 @@ void main() {
     if (uDust > 0.0) for (int k = 0; k < 8; k++) { // dust: per-frame irregular specks, mostly dark
         float fk = float(k);
         vec2 pos = vec2(hash(vec2(fk, uDustSeed)), hash(vec2(fk + 20.0, uDustSeed)));
-        float on = step(hash(vec2(fk + 40.0, uDustSeed)), 0.5 * uDust);
+        float on = step(hash(vec2(fk + 40.0, uDustSeed)), 0.083); // about half of frames carry a speck
         float rr = hash(vec2(fk + 60.0, uDustSeed));
         float r = mix(0.0015, 0.007, rr * rr);
         vec2 q = (vP - pos) * vec2(1.3333, 1.0);
