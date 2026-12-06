@@ -111,6 +111,7 @@ class FilmRenderer {
     private var lastSlot = -1L
     private var format = MM_16
     private var gate = false
+    private var hair = true
     private var split = false
     private var fadeOn = false
     private var fadeOutRequested = false
@@ -183,6 +184,8 @@ class FilmRenderer {
     fun setFormat(format: Format) = handler.post { this.format = format }
 
     fun setGate(on: Boolean) = handler.post { gate = on }
+
+    fun setHair(on: Boolean) = handler.post { hair = on }
 
     /** Shows the split-image focusing aid in the viewfinder (never in the recording). */
     fun setSplit(on: Boolean) = handler.post { split = on }
@@ -410,7 +413,7 @@ class FilmRenderer {
         // Grain texel size in output pixels: the stock's grain size in mm of film times the format's pixels per mm.
         GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uGrainK"), grainUm / 1000f * format.pxPerMm, grainStops, if (mono) 1f else 0f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uVig"), format.vignette)
-        val fx = frameFx(format, (timestamp * format.fps / 1_000_000_000L).toInt(), seed, negative)
+        val fx = frameFx(format, (timestamp * format.fps / 1_000_000_000L).toInt(), seed, negative, hair)
         GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "uWeave"), fx.weaveX, fx.weaveY)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFlicker"), fx.flicker)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uFade"), format.fade)
@@ -434,6 +437,7 @@ class FilmRenderer {
         GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "uFlare"), flare[0], flare[1], flare[2], format.flare)
         GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uFog"), 1, fx.fog, 0)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHair"), 2, fx.hair, 0)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uHairOn"), if (hair) 1f else 0f)
         GLES30.glUniform4fv(GLES30.glGetUniformLocation(program, "uHole"), 1, format.hole, 0)
         GLES30.glUniform3fv(GLES30.glGetUniformLocation(program, "uRim"), 1, rim, 0)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)

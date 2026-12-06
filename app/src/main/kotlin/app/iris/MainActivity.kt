@@ -103,6 +103,10 @@ class MainActivity : ComponentActivity() {
             send(Event.Gate(it))
             renderer?.setGate(state.gate)
         },
+        onHair = {
+            send(Event.Hair(it))
+            renderer?.setHair(state.hair)
+        },
         onAeLock = {
             send(Event.AeLock(it))
             camera.setAeLock(state.aeLock)
@@ -188,6 +192,7 @@ class MainActivity : ComponentActivity() {
                             r.setGrain(loadGrain())
                             r.setFormat(state.format)
                             r.setGate(state.gate)
+                            r.setHair(state.hair)
                             r.setFade(state.fade)
                             r.setMeterListener { grid -> runOnUiThread { onMeter(grid) } }
                             r.setDisplayRotation(windowManager.defaultDisplay.rotation)
