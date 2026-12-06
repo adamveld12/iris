@@ -1,0 +1,17 @@
+# KODAK VISION3 250D Color Negative Film 5207 / 7207 / SO-207, Technical Data H-1-5207t, April 2009 (vector charts; committed as tools/lutgen/data/vision3_250d/datasheet.pdf; fetched from the mirror https://juneleung.github.io/filmdoc/Kodak/CrNeg/5207-Vision3-250D.pdf because kodak.com blocks automated downloads; the current Kodak edition is https://www.kodak.com/content/products-brochures/Film/VISION3-250D-Technical-Data-EN.pdf)
+# Modulation transfer function: response (%) per layer vs spatial frequency (cycles/mm). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+cycles_per_mm,R,G,B
+3,102.9894,101.3034,99.1552
+4,101.6731,101.3034,99.3854
+5,100.8817,101.3034,99.5008
+6,100.1723,101.3034,100.4780
+8,98.5090,101.6858,102.7276
+10,96.4680,103.0618,104.0695
+15,89.9899,98.9571,103.4944
+20,77.3214,93.0498,101.8099
+30,57.0685,76.1555,84.3684
+40,40.9886,61.7452,72.9025
+50,30.5299,51.7873,62.8811
+60,24.0313,45.2205,52.5649
+70,19.4161,40.3516,43.7809
+80,16.1314,36.5793,37.5573

@@ -1,0 +1,35 @@
+# KODAK VISION3 250D Color Negative Film 5207 / 7207 / SO-207, Technical Data H-1-5207t, April 2009 (vector charts; committed as tools/lutgen/data/vision3_250d/datasheet.pdf; fetched from the mirror https://juneleung.github.io/filmdoc/Kodak/CrNeg/5207-Vision3-250D.pdf because kodak.com blocks automated downloads; the current Kodak edition is https://www.kodak.com/content/products-brochures/Film/VISION3-250D-Technical-Data-EN.pdf)
+# Sensitometric curves (5500K daylight 1/50 s, ECN-2, Status M densitometry): density per layer vs camera stops, 0 = normal exposure (taken as 18% grey). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+stops,R,G,B
+-8,0.1763,0.5768,0.8428
+-7.5,0.1798,0.5804,0.8461
+-7,0.1844,0.5850,0.8496
+-6.5,0.1906,0.5912,0.8508
+-6,0.2070,0.6089,0.8671
+-5.5,0.2307,0.6351,0.8916
+-5,0.2600,0.6677,0.9203
+-4.5,0.2948,0.7065,0.9557
+-4,0.3400,0.7579,1.0033
+-3.5,0.3954,0.8222,1.0696
+-3,0.4641,0.9026,1.1504
+-2.5,0.5346,0.9849,1.2358
+-2,0.6055,1.0677,1.3186
+-1.5,0.6766,1.1509,1.3986
+-1,0.7480,1.2345,1.4792
+-0.5,0.8194,1.3182,1.5600
+0,0.8909,1.4019,1.6406
+0.5,0.9624,1.4855,1.7211
+1,1.0339,1.5691,1.8015
+1.5,1.1054,1.6527,1.8819
+2,1.1768,1.7364,1.9626
+2.5,1.2481,1.8202,2.0442
+3,1.3192,1.9042,2.1259
+3.5,1.3898,1.9878,2.2064
+4,1.4566,2.0679,2.2838
+4.5,1.5205,2.1449,2.3576
+5,1.5810,2.2187,2.4284
+5.5,1.6401,2.2915,2.4965
+6,1.6944,2.3588,2.5620
+6.5,1.7426,2.4196,2.6178
+7,1.7811,2.4698,2.6599
+7.5,1.8144,2.5141,2.6982
