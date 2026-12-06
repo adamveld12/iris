@@ -85,6 +85,7 @@ uniform vec2 uAdj;
 uniform vec4 uFlare;
 uniform vec3 uFog;
 uniform vec4 uHair[2];
+uniform float uHairOn;
 uniform vec4 uHole;
 uniform vec3 uRim;
 in vec2 vP;
@@ -295,14 +296,14 @@ void main() {
     // light and print white, reversal stocks lose it and print the stock's black. Signed strength is light (+) or dark (-).
     float hairStops = 0.0;
     if (uHair[1].x != 0.0) hairStops += uHair[1].x * gateHair(vP + uWeave, px);
-    if (uDust > 0.0 && hash(vec2(150.0, uDustSeed)) < 0.12 * uDust) { // an occasional short curved hair
+    if (uHairOn > 0.0 && hash(vec2(150.0, uDustSeed)) < 0.04 + 0.1 * uDust) { // an occasional short curved hair
         vec2 hq = (vP - vec2(hash(vec2(151.0, uDustSeed)), hash(vec2(152.0, uDustSeed)))) * vec2(1.3333, 1.0);
         float ha = hash(vec2(153.0, uDustSeed)) * 6.28;
         vec2 hd = vec2(cos(ha), sin(ha));
-        float len = mix(0.03, 0.08, hash(vec2(154.0, uDustSeed)));
+        float len = mix(0.04, 0.10, hash(vec2(154.0, uDustSeed)));
         float u = dot(hq, hd);
         float v = dot(hq, vec2(-hd.y, hd.x)) - (hash(vec2(155.0, uDustSeed)) - 0.5) * 6.0 * u * u;
-        hairStops += (uNegative - 0.5) * 1.5 * hairLine(abs(v), u / len, px) * step(0.0, u) * step(u, len);
+        hairStops += (uNegative - 0.5) * 1.5 * hairLine(abs(v), u / len, px * 1.3) * step(0.0, u) * step(u, len);
     }
     c *= exp2(6.0 * hairStops);
     // Grain: filtered, layer-correlated Gaussian noise (decoded from the texture bytes) added in log exposure, fading out in the top stops.

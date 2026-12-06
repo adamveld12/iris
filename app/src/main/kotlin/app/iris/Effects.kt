@@ -60,15 +60,16 @@ private fun drift(format: Format, frame: Int, seed: Int): FloatArray {
 private const val HAIR_WINDOW = 30f
 
 /**
- * A hair in the gate: each 30 s window holds one with probability 1/2, starting up to 10 s into the window and staying
- * 5-20 s near a frame edge. Strength scales with the format's dust.
+ * A hair in the gate: each 30 s window holds one with probability 0.9, lasting 12-27 s (about 58% of the time) within the window
+ * near a frame edge. Strength scales with the format's dust.
  */
 private fun gateHair(format: Format, seconds: Float, seed: Int, negative: Boolean): FloatArray {
     val epoch = Math.floor((seconds / HAIR_WINDOW).toDouble()).toInt()
     val s = seed + 200
-    val start = epoch * HAIR_WINDOW + hash(epoch, s) * 10f
+    val duration = 12f + 15f * hash(epoch, s + 1)
+    val start = epoch * HAIR_WINDOW + hash(epoch, s) * (HAIR_WINDOW - duration)
     val out = FloatArray(8)
-    if (hash(epoch, s + 2) >= 0.5f || seconds < start || seconds > start + 5f + 15f * hash(epoch, s + 1)) return out
+    if (hash(epoch, s + 2) >= 0.9f || seconds < start || seconds > start + duration) return out
     val edge = (hash(epoch, s + 3) * 4).toInt()
     val along = 0.15f + 0.7f * hash(epoch, s + 4)
     val inset = 0.02f + 0.07f * hash(epoch, s + 5)
@@ -77,7 +78,7 @@ private fun gateHair(format: Format, seconds: Float, seed: Int, negative: Boolea
     out[2] = (if (edge < 2) Math.PI.toFloat() / 2f else 0f) + (hash(epoch, s + 6) - 0.5f) * 1.2f
     // Negative stocks: a long white hair with one lazy loop (1.25-1.5 turns) and an S-shaped tail; reversal stocks: a shorter dark one.
     out[3] = if (negative) 0.4f + 0.1f * hash(epoch, s + 8) else 0.12f + 0.13f * hash(epoch, s + 8)
-    out[4] = (if (negative) 1f else -1f) * 0.9f * (0.3f + 0.7f * format.dust)
+    out[4] = (if (negative) 1f else -1f) * 0.9f * (0.75f + 0.25f * format.dust)
     out[5] = hash(epoch, s + 9) * 2f * Math.PI.toFloat()
     out[6] = if (negative) 0.07f + 0.02f * hash(epoch, s + 10) else 0.012f + 0.013f * hash(epoch, s + 10)
     out[7] = 1.25f + 0.25f * hash(epoch, s + 11)
@@ -111,7 +112,7 @@ private fun grainFx(frame: Int, seed: Int): FloatArray {
     return floatArrayOf(hash(frame, seed + 31) * 256f, hash(frame, seed + 32) * 256f, Math.cos(turn).toFloat(), Math.sin(turn).toFloat())
 }
 
-fun frameFx(format: Format, frame: Int, seed: Int, negative: Boolean): FrameFx {
+fun frameFx(format: Format, frame: Int, seed: Int, negative: Boolean, hair: Boolean): FrameFx {
     // Weave: slow drift plus a little per-frame jitter, in output-frame uv units.
     fun weave(axis: Int) = ((smoothNoise(frame / 6f, seed + axis) - 0.5f) * 1.4f + (hash(frame, seed + axis + 10) - 0.5f) * 0.6f) * format.weave
     // Leaks: ~30% of 3 s windows hold one 0.4-1.2 s flash with a sin^2 envelope, from a random direction.
@@ -126,7 +127,7 @@ fun frameFx(format: Format, frame: Int, seed: Int, negative: Boolean): FrameFx {
         Math.cos(angle.toDouble()).toFloat(), Math.sin(angle.toDouble()).toFloat(),
         env * (0.5f + 0.5f * hash(w, seed + 24)) * format.leak, hash(w, seed + 25), hash(frame, seed + 30) * 64f,
         grainFx(frame, seed),
-        scratches(format, frame, seed), drift(format, frame, seed), gateHair(format, frame.toFloat() / format.fps, seed, negative),
+        scratches(format, frame, seed), drift(format, frame, seed), if (hair) gateHair(format, frame.toFloat() / format.fps, seed, negative) else FloatArray(8),
         edgeFog(format, frame.toFloat() / format.fps, seed)
     )
 }
