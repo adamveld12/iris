@@ -119,7 +119,7 @@ vec3 fade(vec3 c, float f) {
 // Film gate, attached to the (weaving) image at [gv]: slightly tilted, soft ragged-edged frame window with a bulging, darker right edge,
 // dark notches and clumps in the corners, the image spilling faintly past the edge, thin frame lines with slivers of the adjacent
 // frames above and below (the film stage has already processed them: [c] there is the neighbouring frame), and a left sprocket hole (sized and
-// placed per format) with a crisp rim of the stock's colour [uRim] and a faint tight glow on the border; [px] is the output pixel height.
+// placed per format) with an uneven two-tone rim of light in the stock's colour [uRim]; [px] is the output pixel height.
 vec2 gatePos(vec2 gv) {
     vec2 p = (gv - 0.5) * vec2(1.3333, 1.0);
     return vec2(cos(uTilt) * p.x - sin(uTilt) * p.y, sin(uTilt) * p.x + cos(uTilt) * p.y);
@@ -140,15 +140,28 @@ vec3 gate(vec3 c, vec2 gv, float px) {
     vec3 border = vec3(0.025, 0.018, 0.012);
     border = mix(border, c, sliverBand(p));
     border += c * 0.45 * exp(-max(sdw, 0.0) * 90.0);
-    float sh = sdBox(p - vec2(uHole.x, 0.0) - vec2(0.0, sign(p.y) * uHole.y), uHole.zw, 0.2 * uHole.w);
-    border += uRim * 0.15 * exp(-max(sh, 0.0) * 180.0);
+    float sg = sign(p.y);
+    vec2 q = p - vec2(uHole.x, 0.0) - vec2(0.0, sg * uHole.y);
+    // Slightly wobbly outline and a different corner radius per corner.
+    float sh = sdBox(q, uHole.zw, uHole.w * (0.14 + 0.12 * hash(step(0.0, q) + vec2(sg * 2.0, 0.0)))) + (vnoise(q * 45.0 + vec2(sg * 7.3, 3.1)) - 0.5) * 1.6 * px;
     float edge = smoothstep(-0.12, 0.0, sdw);
     c *= 1.0 - 0.3 * smoothstep(0.2, 0.5, p.x) * edge;
     c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
     c = mix(border, c, window);
-    c = mix(c, vec3(0.0), 1.0 - smoothstep(-0.5 * px, 0.5 * px, sh));
-    // Rim about 2.5 px wide just outside the hole edge, so the hole keeps its full size and stays pure black.
-    return c + uRim * (1.0 - smoothstep(0.9 * px, 1.6 * px, abs(sh - 1.25 * px))) * smoothstep(-0.5 * px, 0.5 * px, sh);
+    // Light spilling round the hole: exposure E falls off from the edge (distances in 1803-px frame-height units), hottest on the picture side
+    // and its top corner, thinner and redder on the bottom, with static patches; it runs from dark red fringe via orange to a warm white core.
+    vec2 n = q / uHole.zw;
+    float chroma = (max(uRim.r, max(uRim.g, uRim.b)) - min(uRim.r, min(uRim.g, uRim.b))) / max(uRim.r, max(uRim.g, uRim.b));
+    float hot = smoothstep(-0.2, 0.9, n.x);
+    float spot = smoothstep(0.5, 0.95, n.x) * smoothstep(0.5, 0.95, n.y);
+    float d = max(sh, 0.0) * 1803.0;
+    float e = (3.2 + 4.0 * hot + 4.0 * spot) * mix(0.55, 1.0, smoothstep(0.3, 0.65, vnoise(q * 22.0 + vec2(sg * 5.0, 9.0)))) * max(uRim.r, max(uRim.g, uRim.b)) / 0.9 * exp(-d / mix(1.5, 3.0, hot));
+    vec3 yellow = mix(uRim, min(uRim * vec3(1.0, 1.6, 2.2), 1.0), chroma);
+    vec3 rim = mix(mix(uRim * 0.55, yellow, smoothstep(0.15, 0.7, e)), mix(vec3(1.0), vec3(1.0, 0.95, 0.75), min(chroma / 0.8, 1.0)), smoothstep(1.2, 2.6, e));
+    rim *= mix(vec3(1.0), mix(vec3(1.0, 0.7, 0.35), vec3(1.0, 0.9, 0.7), n.y * 0.5 + 0.5), chroma * (1.0 - hot));
+    rim = mix(mix(uRim * 0.3, vec3(0.33, 0.08, 0.0), chroma), rim, smoothstep(0.4, 1.8, d));
+    c = mix(c, vec3(0.0, 0.004, 0.04), 1.0 - smoothstep(-0.5 * px, 0.5 * px, sh));
+    return c + rim * smoothstep(0.02, 0.35, e) * smoothstep(-0.5 * px, 0.5 * px, sh);
 }
 vec4 lowAt(vec2 p, float lod) {
     vec4 v = textureLod(uLow, p, lod);
