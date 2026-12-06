@@ -141,9 +141,10 @@ vec3 gate(vec3 c, vec2 gv, float px) {
     border = mix(border, c, sliverBand(p));
     border += c * 0.45 * exp(-max(sdw, 0.0) * 90.0);
     float sg = sign(p.y);
-    vec2 q = p - vec2(uHole.x, 0.0) - vec2(0.0, sg * uHole.y);
+    float hy = sg * uHole.y;
+    vec2 q = p - vec2(uHole.x, 0.0) - vec2(0.0, hy);
     // Slightly wobbly outline and a different corner radius per corner.
-    float sh = sdBox(q, uHole.zw, uHole.w * (0.14 + 0.12 * hash(step(0.0, q) + vec2(sg * 2.0, 0.0)))) + (vnoise(q * 45.0 + vec2(sg * 7.3, 3.1)) - 0.5) * 1.6 * px;
+    float sh = sdBox(q, uHole.zw, uHole.w * (0.14 + 0.12 * hash(step(0.0, q) + vec2(hy * 17.0, 0.0)))) + (vnoise(q * 45.0 + vec2(hy * 340.0, 3.1)) - 0.5) * 1.6 * px;
     float edge = smoothstep(-0.12, 0.0, sdw);
     c *= 1.0 - 0.3 * smoothstep(0.2, 0.5, p.x) * edge;
     c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
@@ -152,14 +153,14 @@ vec3 gate(vec3 c, vec2 gv, float px) {
     // and its top corner, thinner and redder on the bottom, with static patches; it runs from dark red fringe via orange to a warm white core.
     vec2 n = q / uHole.zw;
     float chroma = (max(uRim.r, max(uRim.g, uRim.b)) - min(uRim.r, min(uRim.g, uRim.b))) / max(uRim.r, max(uRim.g, uRim.b));
-    float hot = smoothstep(-0.2, 0.9, n.x);
+    float hot = smoothstep(0.0, 0.9, n.x);
     float spot = smoothstep(0.5, 0.95, n.x) * smoothstep(0.5, 0.95, n.y);
     float d = max(sh, 0.0) * 1803.0;
-    float e = (3.2 + 4.0 * hot + 4.0 * spot) * mix(0.55, 1.0, smoothstep(0.3, 0.65, vnoise(q * 22.0 + vec2(sg * 5.0, 9.0)))) * max(uRim.r, max(uRim.g, uRim.b)) / 0.9 * exp(-d / mix(1.5, 3.0, hot));
+    float e = (2.2 + 7.0 * hot + 4.0 * spot) * mix(0.4, 1.0, smoothstep(0.3, 0.65, vnoise(q * 9.0 + vec2(hy * 290.0, 9.0)))) * max(uRim.r, max(uRim.g, uRim.b)) / 0.9 * exp(-d / mix(3.0, 6.0, hot));
     vec3 yellow = mix(uRim, min(uRim * vec3(1.0, 1.6, 2.2), 1.0), chroma);
     vec3 rim = mix(mix(uRim * 0.55, yellow, smoothstep(0.15, 0.7, e)), mix(vec3(1.0), vec3(1.0, 0.95, 0.75), min(chroma / 0.8, 1.0)), smoothstep(1.2, 2.6, e));
     rim *= mix(vec3(1.0), mix(vec3(1.0, 0.7, 0.35), vec3(1.0, 0.9, 0.7), n.y * 0.5 + 0.5), chroma * (1.0 - hot));
-    rim = mix(mix(uRim * 0.3, vec3(0.33, 0.08, 0.0), chroma), rim, smoothstep(0.4, 1.8, d));
+    rim = mix(mix(uRim * 0.3, vec3(0.33, 0.08, 0.0), chroma), rim, smoothstep(0.3, 1.2, d));
     c = mix(c, vec3(0.0, 0.004, 0.04), 1.0 - smoothstep(-0.5 * px, 0.5 * px, sh));
     return c + rim * smoothstep(0.02, 0.35, e) * smoothstep(-0.5 * px, 0.5 * px, sh);
 }
