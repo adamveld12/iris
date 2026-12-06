@@ -296,7 +296,7 @@ void main() {
     // light and print white, reversal stocks lose it and print the stock's black. Signed strength is light (+) or dark (-).
     float hairStops = 0.0;
     if (uHair[1].x != 0.0) hairStops += uHair[1].x * gateHair(vP + uWeave, px);
-    if (uHairOn > 0.0 && hash(vec2(150.0, uDustSeed)) < 0.04 + 0.1 * uDust) { // an occasional short curved hair
+    if (uHairOn > 0.0 && hash(vec2(150.0, uDustSeed)) < 0.028 + 0.07 * uDust) { // an occasional short curved hair
         vec2 hq = (vP - vec2(hash(vec2(151.0, uDustSeed)), hash(vec2(152.0, uDustSeed)))) * vec2(1.3333, 1.0);
         float ha = hash(vec2(153.0, uDustSeed)) * 6.28;
         vec2 hd = vec2(cos(ha), sin(ha));
