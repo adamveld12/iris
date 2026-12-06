@@ -11,3 +11,7 @@
 **Grain** (`grainStops` in `Stock.kt`): rms granularity is 1000 x sigma D (48 um aperture). Mid-grey density (R 0.859, G 1.362, B 1.600) is reached on the granularity chart at log exposure 2.47/2.50/2.37, where the datasheet gives sigma D 0.0059 R, 0.0067 G, 0.0146 B. Divided by each layer's slope at stop 0 (0.143/0.166/0.160 density per stop) that is 0.041/0.040/0.091 stops at 48 um, mean 0.0575. Per-texel sigma = 0.0575 x 12 / `grainUm` = 0.086 stops at `grainUm` 8 (the existing value; the datasheet gives no grain size, so it stays an estimate). Was 0.08.
 
 **Halation / sharpness:** not derived. The MTF chart (50% response at about R 40 / G 55 / B 70 cycles/mm in the digitised data, rising above 100% before the roll-off) starts at 3 cycles/mm and shows no low-frequency drop, so it says nothing about halation; the datasheet has no halation figure. `halation` and `halationMm` stay estimates. The MTF data is kept in `mtf.csv`.
+
+## Halation (MTF fit)
+
+Fitted `(G(s0) + k G(s)) / (1 + k)` (two Gaussians, normalised at 0 cycles/mm) to `mtf.csv` below 30 cycles/mm, per layer. No low-frequency drop: k fits 0 (adjacency lifts the curve above 100%%). Rem-jet backing; `halation` is a faint 0.02/0.006/0.001, an upper bound.

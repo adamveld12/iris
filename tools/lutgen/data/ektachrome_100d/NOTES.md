@@ -26,3 +26,7 @@ rms granularity is 1000 x sigma D (48 um aperture). At stop 0 (log relative expo
 ## Halation / sharpness
 
 Not derived: the datasheet gives no halation figure, so `halation` and `halationMm` stay the default estimates. The MTF chart (`mtf.csv`, from 2.5 cycles/mm, no low-frequency drop) gives 50% response at 27/36/42 cycles/mm R/G/B (emulsion scatter sigma 7.0/5.3/4.4 um via sigma = 0.589 / (pi f); the "sharpest reversal" is the blue here, unlike 500T). Kept for a future sharpness parameter.
+
+## Halation (MTF fit)
+
+Fitted `(G(s0) + k G(s)) / (1 + k)` (two Gaussians, normalised at 0 cycles/mm) to `mtf.csv` below 30 cycles/mm, per layer. R 21%% at sigma 62 um, G 12%% at 80 um, B 10%% at 145 um (rms error about 1.4%%). The datasheet names no rem-jet or undercoat. Part of this may be emulsion scatter rather than base reflection; both read as glow. `halation` is 0.21/0.12/0.10, `halationMm` 0.045 (red 63 um via the 1.4x factor). This supersedes the "not derived" note above.

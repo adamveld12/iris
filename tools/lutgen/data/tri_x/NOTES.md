@@ -13,3 +13,7 @@
 **Grain.** The granularity chart gives sigma D 48 um aperture; rms granularity = 1000 x sigma D. At mid-grey density 0.89 (read on the granularity chart where its density curve is 0.89, between log exposure 1.8: D 0.955, sigma 0.0169 and 2.0: D 0.628, sigma 0.0106, log-interpolated) sigma D is 0.0154, i.e. rms 15. Slope of the sensitometric curve at stop 0 is 0.514 density per stop (between -0.5 and +0.5), so 0.0154 / 0.514 = 0.030 stops at 48 um. Per-texel sigma = 0.030 x 12 / `grainUm`; `grainUm` stays 12 (the old estimate, no size on the datasheet), so `grainStops` = 0.03 (was 0.12, an estimate).
 
 **Halation / sharpness.** Not derived: the datasheet gives only the MTF (kept in `mtf.csv`: response 98% at 3 c/mm, 82% at 10, 99% at 15 (development adjacency hump), 62% at 40, 35% at 75; 50% near 55 c/mm), which says nothing about halation. The film has an anti-halation undercoat. `halation` (0.04) and `halationMm` (0.04) stay estimates.
+
+## Halation (MTF fit)
+
+Fitted `(G(s0) + k G(s)) / (1 + k)` (two Gaussians, normalised at 0 cycles/mm) to `mtf.csv` below 30 cycles/mm, per layer. 12%% at sigma 57 um (single curve, rms error about 5%%, so rough). Grey base plus antihalation undercoat. `halation` is 0.12 on all channels; `halationMm` 0.04 gives red 56 um.

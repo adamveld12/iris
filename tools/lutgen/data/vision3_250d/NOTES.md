@@ -11,3 +11,7 @@
 **Grain** (`grainStops` in `Stock.kt`): rms granularity is 1000 x sigma D (48 um aperture). Each layer's sigma D is read where its density on the granularity chart equals its density at stop 0 (log exposure 2.46 R, 2.52 G, 2.24 B): 0.0064 R, 0.0062 G, 0.0122 B. Divided by each layer's slope per stop (0.143/0.167/0.161) that is 0.045/0.037/0.076 stops at 48 um, mean 0.0527. The shader's grain std falls by `grainUm / 12` over a 48 um aperture, so the per-texel sigma is 0.0527 x 12 / `grainUm` = 0.079 stops at `grainUm` 8. The datasheet gives no grain size, so `grainUm` 8 is an estimate (between 200T's 8 and 50D's 6; only the product matters for the measured aperture noise).
 
 **Halation / sharpness**: not derived. The datasheet has no halation figure and the MTF has no low-frequency drop. `halation` (0.10/0.03/0.006) and `halationMm` (0.045) are estimates copied from the other slow Vision3 daylight/tungsten stocks (50D, 200T). The MTF is kept in `mtf.csv`: 50% response at about 34/52/64 cycles/mm for R/G/B (red is the softest layer on this stock, unlike 500T).
+
+## Halation (MTF fit)
+
+Fitted `(G(s0) + k G(s)) / (1 + k)` (two Gaussians, normalised at 0 cycles/mm) to `mtf.csv` below 30 cycles/mm, per layer. No low-frequency drop: k fits 0. Rem-jet backing; `halation` is a faint 0.02/0.006/0.001, an upper bound.
