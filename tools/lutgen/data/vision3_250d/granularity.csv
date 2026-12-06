@@ -1,0 +1,22 @@
+# KODAK VISION3 250D Color Negative Film 5207 / 7207 / SO-207, Technical Data H-1-5207t, April 2009 (vector charts; committed as tools/lutgen/data/vision3_250d/datasheet.pdf; fetched from the mirror https://juneleung.github.io/filmdoc/Kodak/CrNeg/5207-Vision3-250D.pdf because kodak.com blocks automated downloads; the current Kodak edition is https://www.kodak.com/content/products-brochures/Film/VISION3-250D-Technical-Data-EN.pdf)
+# Diffuse rms granularity (ECN-2): density per layer and granularity sigma D per layer (rms granularity = 1000 x sigma D) vs log relative exposure. Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+log_exposure,D_R,D_G,D_B,sigma_R,sigma_G,sigma_B
+0.25,0.2284,0.5959,1.0144,0.0051,0.0058,0.0124
+0.5,0.2284,0.5959,1.0132,0.0050,0.0056,0.0114
+0.75,0.2312,0.6003,1.0186,0.0053,0.0054,0.0122
+1,0.2401,0.6135,1.0412,0.0059,0.0066,0.0148
+1.25,0.2739,0.6529,1.1030,0.0083,0.0086,0.0165
+1.5,0.3590,0.7500,1.1984,0.0107,0.0100,0.0155
+1.75,0.4800,0.9058,1.3238,0.0095,0.0086,0.0155
+2,0.6240,1.0650,1.4806,0.0078,0.0080,0.0132
+2.25,0.7711,1.2310,1.6453,0.0072,0.0070,0.0122
+2.5,0.9135,1.3883,1.7931,0.0063,0.0062,0.0127
+2.75,1.0391,1.5284,1.9410,0.0058,0.0062,0.0128
+3,1.1655,1.6950,2.0855,0.0054,0.0064,0.0138
+3.25,1.2909,1.8526,2.2430,0.0053,0.0066,0.0133
+3.5,1.4342,2.0080,2.4020,0.0053,0.0070,0.0125
+3.75,1.5669,2.1700,2.5413,0.0048,0.0066,0.0116
+4,1.6923,2.3285,2.6746,0.0046,0.0062,0.0107
+4.25,1.8089,2.4667,2.7934,0.0045,0.0059,0.0097
+4.5,1.9031,2.5765,2.8902,0.0045,0.0053,0.0086
+4.75,1.9734,2.6535,2.9681,0.0042,0.0050,0.0072
