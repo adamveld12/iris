@@ -1,0 +1,18 @@
+# KODAK TRI-X Reversal Film 7266, Technical Data H-1-7266t, July 2015 (Revised 7-15), https://www.kodak.com/content/products-brochures/Film/TRI-X-7266-Technical-Data-EN.pdf (identical edition mirrored at wittnercinetec.com); the PDF is committed as tools/lutgen/data/tri_x/datasheet.pdf
+# Modulation transfer function (tungsten, 60 s at 68 F): response (%) vs spatial frequency (cycles/mm). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+cycles_per_mm,R
+3,98.1107
+4,93.2744
+5,89.9719
+6,87.8255
+8,84.3768
+10,82.0304
+15,99.2171
+20,90.7425
+25,86.3046
+30,79.1005
+40,62.5752
+50,51.7457
+60,47.4144
+70,38.6498
+75,34.9600

@@ -32,11 +32,11 @@ def table_dens(h, t, i):
 
 
 def load_table(path):
-    """A datasheet CSV (`#` comment lines, header `stops,R,G,B`) as a table for `table_dens`."""
+    """A datasheet CSV (`#` comment lines, header `stops,R,G,B`, or `stops,D` for a monochrome stock) as a table for `table_dens`."""
     with open(os.path.join(os.path.dirname(__file__), path)) as f:
         rows = list(csv.reader(line for line in f if not line.startswith("#")))[1:]
     cols = list(zip(*[[float(v) for v in r] for r in rows]))
-    return {"stops": cols[0], "density": cols[1:4]}
+    return {"stops": cols[0], "density": cols[1:4] if len(cols) > 2 else cols[1:] * 3}
 
 
 def dens(h, c, i):
@@ -57,7 +57,7 @@ def matvec(m, v):
 def densities(lin, p):
     """Scene exposure (linear, grey = 0.18) to dye densities: camera mixer, per-layer curve, dye crosstalk."""
     lin = matvec(p.get("mixer", IDENTITY), lin)
-    sign = 1 if p["kind"] == "negative" else -1  # a reversal layer gets less dense with more exposure
+    sign = -1 if p["kind"] == "reversal" and "table" not in p["neg"] else 1  # a parametric reversal layer gets less dense with more exposure; a datasheet table already falls
     d = [dens(sign * math.log10(max(v, 2 ** -16) / GREY), p["neg"], i) for i, v in enumerate(lin)]
     return matvec(p.get("dye", IDENTITY), d)
 

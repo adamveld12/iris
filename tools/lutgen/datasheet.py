@@ -3,7 +3,7 @@
 
 Usage: datasheet.py SPEC.json DATASHEET.pdf --out DIR. The spec says, per chart, the page, the drawing index of each curve (find them with
 page.get_drawings()), the pixel/value pairs of two axis ticks per axis (px is PDF user space, value in axis units; scale `lin` or `log`),
-and the x values to sample. Curves are read from the PDF's drawing paths, resampled by linear interpolation, and written as CSV; the PDF
+and the x values to sample. A curve's `drawing` may be a list of indices when the PDF splits it into several paths. Curves are read from the PDF's drawing paths, resampled by linear interpolation, and written as CSV; the PDF
 itself is never copied.
 """
 import argparse
@@ -61,7 +61,8 @@ def main():
     for name, ch in spec["charts"].items():
         drawings = doc[ch["page"] - 1].get_drawings()
         names = list(ch["series"])
-        curves = {n: path_points(drawings[s["drawing"]]["items"], *s.get("items", [0, None])) for n, s in ch["series"].items()}
+        curves = {n: path_points([it for k in (s["drawing"] if isinstance(s["drawing"], list) else [s["drawing"]]) for it in drawings[k]["items"]], *s.get("items", [0, None]))
+                  for n, s in ch["series"].items()}
         rows = []
         for x in ch["xs"]:
             px = from_value(x, ch["x"])
