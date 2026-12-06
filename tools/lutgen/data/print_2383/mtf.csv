@@ -1,0 +1,17 @@
+# KODAK VISION Color Print Film 2383 / 3383, Technical Data H-1-2383t, July 2015 (page 5 curves), tools/lutgen/data/print_2383/datasheet.pdf, mirror https://juneleung.github.io/filmdoc/Kodak/Print/2383_ti2397.pdf
+# Modulation transfer function (Tungsten 3200 K, ECP-2D, Status A, 35% modulation target): response (%) per layer vs spatial frequency (cycles/mm). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+cycles_per_mm,R,G,B
+3,102.2452,106.3689,100.1856
+4,97.3801,102.3728,95.0076
+5,93.6669,99.4941,91.2644
+6,90.9902,97.1090,88.3100
+8,87.6367,92.7709,83.9003
+10,86.3643,87.9093,82.6946
+15,83.2189,81.6054,75.2467
+20,78.6299,80.6432,65.4150
+30,72.0209,80.6194,52.2290
+40,67.3854,80.5847,44.1629
+50,63.8528,80.1924,38.8621
+60,61.1163,79.3360,35.1317
+70,58.2579,74.6681,32.6496
+75,56.7170,70.5659,31.8725

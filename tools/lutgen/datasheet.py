@@ -3,7 +3,7 @@
 
 Usage: datasheet.py SPEC.json DATASHEET.pdf --out DIR. The spec says, per chart, the page, the drawing index of each curve (find them with
 page.get_drawings()), the pixel/value pairs of two axis ticks per axis (px is PDF user space, value in axis units; scale `lin` or `log`),
-and the x values to sample. A curve's `drawing` may be a list of indices when the PDF splits it into several paths. Curves are read from the PDF's drawing paths, resampled by linear interpolation, and written as CSV; the PDF
+and the x values to sample (`"clamp": true` holds a curve's end values outside its drawn range, for flat toes and shoulders). A curve's `drawing` may be a list of indices when the PDF splits it into several paths. Curves are read from the PDF's drawing paths, resampled by linear interpolation, and written as CSV; the PDF
 itself is never copied.
 """
 import argparse
@@ -41,7 +41,11 @@ def path_points(items, lo=0, hi=None):
     return sorted(pts)
 
 
-def sample(pts, x):
+def sample(pts, x, clamp=False):
+    if clamp and x < pts[0][0]:
+        return pts[0][1]
+    if clamp and x > pts[-1][0]:
+        return pts[-1][1]
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         if x0 <= x <= x1 and x1 > x0:
             return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
@@ -66,7 +70,7 @@ def main():
         rows = []
         for x in ch["xs"]:
             px = from_value(x, ch["x"])
-            ys = [sample(curves[n], px) for n in names]
+            ys = [sample(curves[n], px, ch.get("clamp")) for n in names]
             if None not in ys:
                 rows.append([x] + [to_value(y, ch["y"][ch["series"][n]["y"]]) for n, y in zip(names, ys)])
         with open(os.path.join(args.out, name + ".csv"), "w", newline="") as f:

@@ -1,0 +1,11 @@
+# KODAK VISION Color Print Film 2383 / 3383, Technical Data H-1-2383t, July 2015 (page 5 curves), tools/lutgen/data/print_2383/datasheet.pdf, mirror https://juneleung.github.io/filmdoc/Kodak/Print/2383_ti2397.pdf
+# Diffuse rms granularity (ECP-2D, Status A): density per layer and granularity sigma D per layer (rms granularity = 1000 x sigma D) vs log exposure. Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+log_exposure,D_R,D_G,D_B,sigma_R,sigma_G,sigma_B
+0.25,0.0548,0.0591,0.0697,0.0025,0.0022,0.0078
+0.5,0.0635,0.0741,0.0801,0.0026,0.0024,0.0099
+0.75,0.0888,0.1009,0.1312,0.0032,0.0030,0.0144
+1,0.1802,0.2343,0.2798,0.0047,0.0041,0.0238
+1.25,0.4350,0.6021,0.6132,0.0076,0.0067,0.0383
+1.5,1.1643,1.3511,1.3490,0.0122,0.0103,0.0523
+1.75,2.1998,2.3026,2.3579,0.0162,0.0132,0.0600
+1.9,2.8494,2.9113,3.0432,0.0165,0.0147,0.0581
