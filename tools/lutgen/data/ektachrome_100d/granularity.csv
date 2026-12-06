@@ -1,0 +1,25 @@
+# KODAK EKTACHROME 100D Color Reversal Film / 7294 (same emulsion as 5294), Technical Data H1-7294t, September 2018 (180924), committed as datasheet.pdf; copy from https://www.macodirect.de/media/pdf/ca/5b/4b/KEC1011_Datenblatt_e.pdf. Camera-stop alignment and the blue curve's missing toe from the 2024 Kodak sell sheet https://www.kodak.com/content/products-brochures/Film/EKTACHROME-100D-sell-sheet-EN.pdf (bitmap chart, see NOTES.md)
+# Diffuse rms granularity (48 um aperture, E-6): density per layer and granularity sigma D per layer (rms granularity = 1000 x sigma D) vs log relative exposure. Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+log_exposure,D_R,D_G,D_B,sigma_R,sigma_G,sigma_B
+-2.1,2.7983,2.9684,2.8543,0.0362,0.0398,0.0660
+-2,2.6225,2.7589,2.5836,0.0361,0.0406,0.0717
+-1.9,2.4299,2.5346,2.3217,0.0362,0.0398,0.0749
+-1.8,2.2280,2.3044,2.0738,0.0359,0.0375,0.0720
+-1.7,2.0275,2.0816,1.8475,0.0349,0.0343,0.0585
+-1.6,1.8300,1.8655,1.6352,0.0326,0.0310,0.0498
+-1.5,1.6362,1.6555,1.4368,0.0296,0.0277,0.0443
+-1.4,1.4425,1.4456,1.2530,0.0268,0.0235,0.0380
+-1.3,1.2721,1.2631,1.0914,0.0239,0.0194,0.0326
+-1.2,1.1268,1.1083,0.9507,0.0213,0.0159,0.0279
+-1.1,0.9970,0.9633,0.8204,0.0193,0.0134,0.0229
+-1,0.8758,0.8300,0.7038,0.0170,0.0114,0.0188
+-0.9,0.7606,0.7078,0.5996,0.0144,0.0098,0.0154
+-0.8,0.6496,0.5956,0.5018,0.0125,0.0076,0.0111
+-0.7,0.5471,0.4936,0.4128,0.0105,0.0058,0.0079
+-0.6,0.4549,0.4022,0.3337,0.0080,0.0046,0.0058
+-0.5,0.3734,0.3227,0.2650,0.0061,0.0037,0.0043
+-0.4,0.3026,0.2548,0.2095,0.0047,0.0031,0.0035
+-0.3,0.2430,0.1989,0.1684,0.0035,0.0026,0.0031
+-0.2,0.1921,0.1613,0.1336,0.0029,0.0024,0.0028
+-0.1,0.1633,0.1429,0.1138,0.0026,0.0022,0.0026
+0,0.1666,0.1447,0.1153,0.0024,0.0021,0.0023

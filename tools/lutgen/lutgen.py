@@ -23,12 +23,18 @@ def ch(v, i):
     return v[i] if isinstance(v, list) else v
 
 
-def table_dens(h, t, i):
-    """Density of layer i at log10 exposure h from a datasheet table (stops from grey, one column per layer), linearly interpolated, flat past the ends."""
-    xs, ys = t["stops"], t["density"][i]
+def table_dens(h, t, i, shape=None):
+    """Density of layer i at log10 exposure h from a datasheet table (stops from grey, one column per layer), linearly interpolated, flat past the ends.
+    With `shape` (a column index) layer i keeps its own density at grey but follows that column's curve around it, which keeps the neutral ramp neutral."""
+    xs = t["stops"]
+
+    def col(j, s):
+        k = min(max(bisect.bisect_right(xs, s), 1), len(xs) - 1)
+        ys = t["density"][j]
+        return ys[k - 1] + (ys[k] - ys[k - 1]) * (s - xs[k - 1]) / (xs[k] - xs[k - 1])
+
     s = min(max(h / LOG2, xs[0]), xs[-1])
-    k = min(max(bisect.bisect_right(xs, s), 1), len(xs) - 1)
-    return ys[k - 1] + (ys[k] - ys[k - 1]) * (s - xs[k - 1]) / (xs[k] - xs[k - 1])
+    return col(i, s) if shape is None else col(i, 0) + col(shape, s) - col(shape, 0)
 
 
 def load_table(path):
@@ -42,7 +48,7 @@ def load_table(path):
 def dens(h, c, i):
     """Density at log10 exposure h: from the stock's datasheet `table` if it has one, else a softplus toe (sharpness `toe`), slope `gamma`, then a shoulder (sharpness `shoulder`) saturating at `dmax`."""
     if "table" in c:
-        return table_dens(h, c["table"], i)
+        return table_dens(h, c["table"], i, c.get("shape"))
     k = ch(c["toe"], i)
     z = k * (h - ch(c.get("x0", 0.0), i))
     y = ch(c["gamma"], i) * (max(z, 0.0) + math.log10(1 + 10 ** -abs(z))) / k
