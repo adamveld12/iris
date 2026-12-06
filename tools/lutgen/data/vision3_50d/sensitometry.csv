@@ -1,0 +1,34 @@
+# KODAK VISION3 50D Color Negative Film 5203 / 7203, Technical Data H-1-5203t, July 2015, https://www.kodak.com/content/products-brochures/Film/VISION3-50D-Color-Negative-Film-7203-TECHNICAL-DATA.pdf, committed as tools/lutgen/data/vision3_50d/datasheet.pdf
+# Sensitometric curves (5500K daylight 1/50 s, ECN-2, Status M densitometry): density per layer vs camera stops, 0 = normal exposure (taken as 18% grey). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+stops,R,G,B
+-7.5,0.1710,0.5757,0.8480
+-7,0.1719,0.5766,0.8503
+-6.5,0.1714,0.5760,0.8525
+-6,0.1767,0.5810,0.8608
+-5.5,0.1945,0.5966,0.8803
+-5,0.2251,0.6274,0.9135
+-4.5,0.2721,0.6826,0.9679
+-4,0.3326,0.7533,1.0351
+-3.5,0.4074,0.8351,1.1101
+-3,0.4885,0.9228,1.1905
+-2.5,0.5688,1.0094,1.2731
+-2,0.6469,1.0959,1.3557
+-1.5,0.7165,1.1812,1.4331
+-1,0.7848,1.2665,1.5109
+-0.5,0.8579,1.3531,1.5946
+0,0.9322,1.4401,1.6795
+0.5,1.0058,1.5270,1.7622
+1,1.0792,1.6141,1.8454
+1.5,1.1525,1.7018,1.9317
+2,1.2257,1.7897,2.0188
+2.5,1.2992,1.8774,2.1054
+3,1.3723,1.9648,2.1914
+3.5,1.4449,2.0519,2.2771
+4,1.5156,2.1370,2.3609
+4.5,1.5835,2.2190,2.4425
+5,1.6462,2.2959,2.5185
+5.5,1.7005,2.3648,2.5852
+6,1.7480,2.4267,2.6437
+6.5,1.7895,2.4815,2.6940
+7,1.8250,2.5290,2.7367
+7.5,1.8533,2.5678,2.7709
