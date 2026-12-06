@@ -129,6 +129,11 @@ float sliverBand(vec2 p) {
     float sy = abs(p.y) + (vnoise(vec2(p.x * 25.0, 3.0)) - 0.5) * 0.006;
     return smoothstep(0.446, 0.452, sy) * step(abs(p.x), 0.585);
 }
+// Domain-warped fBm of the flame tongues at [fa].
+float flameField(vec2 fa) {
+    fa.x += (vnoise(fa * 0.5 + vec2(3.0, 0.0)) - 0.5) * 3.0;
+    return 0.5 * vnoise(fa) + 0.3 * vnoise(fa * 2.0) + 0.2 * vnoise(fa * 4.0);
+}
 vec3 gate(vec3 c, vec2 gv, float px) {
     vec2 p = gatePos(gv);
     vec2 a = abs(p);
@@ -150,7 +155,7 @@ vec3 gate(vec3 c, vec2 gv, float px) {
     c *= 1.0 - 0.85 * corner * smoothstep(0.62, 0.78, vnoise(p * 34.0 + 5.0)) * edge;
     c = mix(border, c, window);
     // Light spilling round the hole (distances in 1803-px frame-height units): a hairline hot core, hottest on the picture side and its top
-    // corner, plus ragged flame tongues licking outward (domain-warped fBm along the perimeter angle) that jump each frame with [uDustSeed].
+    // corner, plus ragged flame tongues licking outward (domain-warped fBm along the perimeter angle) that jump each frame with [uDustSeed] (80% seeded, 20% static, to calm the motion).
     // Exposure e runs through a ramp from dark red fringe via orange to a warm white core; bottom edge redder; mono stays neutral.
     vec2 n = q / uHole.zw;
     float chroma = (max(uRim.r, max(uRim.g, uRim.b)) - min(uRim.r, min(uRim.g, uRim.b))) / max(uRim.r, max(uRim.g, uRim.b));
@@ -159,10 +164,9 @@ vec3 gate(vec3 c, vec2 gv, float px) {
     float d = max(sh, 0.0) * 1803.0;
     float ang = atan(n.y, n.x);
     vec2 off = vec2(hash(vec2(uDustSeed, 61.0)), hash(vec2(uDustSeed, 62.0))) * 100.0;
-    vec2 fa = vec2(ang * 30.0 + hy * 500.0, d * 0.08) + off;
-    fa.x += (vnoise(fa * 0.5 + vec2(3.0, 0.0)) - 0.5) * 3.0;
-    float fl = 0.5 * vnoise(fa) + 0.3 * vnoise(fa * 2.0) + 0.2 * vnoise(fa * 4.0);
-    float reach = (6.0 + 13.0 * hot + 8.0 * spot) * mix(0.3, 1.3, smoothstep(0.35, 0.75, vnoise(vec2(ang * 5.0 + off.x, hy * 300.0 + off.y))));
+    vec2 fa = vec2(ang * 30.0 + hy * 500.0, d * 0.08);
+    float fl = mix(flameField(fa + off), flameField(fa), 0.2);
+    float reach = (6.0 + 13.0 * hot + 8.0 * spot) * mix(0.3, 1.3, smoothstep(0.35, 0.75, mix(vnoise(vec2(ang * 5.0, hy * 300.0) + off), vnoise(vec2(ang * 5.0, hy * 300.0)), 0.2)));
     float tongue = clamp(1.0 - d / (reach * (0.3 + 1.4 * fl * fl)), 0.0, 1.0);
     float e = ((1.5 + 5.0 * hot + 2.5 * spot) * exp(-d / mix(1.0, 2.0, hot)) + (1.4 + 1.2 * hot + 0.8 * spot) * tongue * tongue)
         * mix(0.4, 1.0, smoothstep(0.3, 0.65, vnoise(q * 9.0 + vec2(hy * 290.0, 9.0)))) * max(uRim.r, max(uRim.g, uRim.b)) / 0.9;
