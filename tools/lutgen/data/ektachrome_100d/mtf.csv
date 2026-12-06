@@ -1,0 +1,19 @@
+# KODAK EKTACHROME 100D Color Reversal Film / 7294 (same emulsion as 5294), Technical Data H1-7294t, September 2018 (180924), committed as datasheet.pdf; copy from https://www.macodirect.de/media/pdf/ca/5b/4b/KEC1011_Datenblatt_e.pdf. Camera-stop alignment and the blue curve's missing toe from the 2024 Kodak sell sheet https://www.kodak.com/content/products-brochures/Film/EKTACHROME-100D-sell-sheet-EN.pdf (bitmap chart, see NOTES.md)
+# Modulation transfer function: response (%) per layer vs spatial frequency (cycles/mm). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+cycles_per_mm,R,G,B
+2.5,91.5220,93.1045,90.9350
+3,89.7252,92.1608,90.6344
+4,86.9666,90.6995,90.1735
+5,84.8040,89.5392,89.7608
+6,82.9400,88.5455,89.2939
+8,79.7605,86.6705,88.8135
+10,76.6131,84.3300,88.7243
+15,67.0897,76.4135,80.8990
+20,63.0562,75.0478,80.2905
+30,44.0583,58.0259,65.5521
+40,29.3650,43.9484,52.1697
+50,21.4716,34.2458,43.0009
+60,15.6104,28.3580,37.3534
+70,10.9130,22.2571,31.7258
+75,9.2045,19.7540,29.3143
+80,7.8504,17.6703,27.2262

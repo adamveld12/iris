@@ -1,0 +1,25 @@
+# KODAK EKTACHROME 100D Color Reversal Film / 7294 (same emulsion as 5294), Technical Data H1-7294t, September 2018 (180924), committed as datasheet.pdf; copy from https://www.macodirect.de/media/pdf/ca/5b/4b/KEC1011_Datenblatt_e.pdf. Camera-stop alignment and the blue curve's missing toe from the 2024 Kodak sell sheet https://www.kodak.com/content/products-brochures/Film/EKTACHROME-100D-sell-sheet-EN.pdf (bitmap chart, see NOTES.md)
+# Characteristic curves (E-6, tungsten-filtered to 5500K, the density curves of the granularity chart): density per layer vs camera stops, 0 = 18% grey, stop = (log relative exposure + 1.2) / 0.30103, the 1.2 from fitting these curves to the 2024 sell sheet chart whose stop axis has 0 at log lux-s -1.0 and a +0.20 log shift between the two charts' log axes (see NOTES.md). Values digitised from the published chart (data points read off the curves, not the PDF); accuracy about +-1 percent of axis range.
+# Rows -6 to -3.5 stops: blue's curve is not drawn below log E -2.12 in this edition, so its values there are traced from the 2024 sell sheet bitmap (same product, shape-fitted, agrees with the vector curve within 0.05 density at -3 stops and 0.01 from -2.5 up); red and green are on their plateaus there (the vector curves' first values).
+stops,R,G,B
+-6,3.3456,3.6000,3.8057
+-5.5,3.3448,3.6000,3.7739
+-5,3.3277,3.6000,3.7032
+-4.5,3.2731,3.5833,3.5866
+-4,3.1742,3.4542,3.3927
+-3.5,3.0235,3.2525,3.1368
+-3,2.8033,2.9746,2.8628
+-2.5,2.5334,2.6547,2.4583
+-2,2.2321,2.3090,2.0787
+-1.5,1.9312,1.9759,1.7431
+-1,1.6382,1.6577,1.4388
+-0.5,1.3538,1.3499,1.1696
+0,1.1268,1.1083,0.9507
+0.5,0.9352,0.8945,0.7596
+1,0.7595,0.7065,0.5986
+1.5,0.5953,0.5417,0.4547
+2,0.4531,0.4004,0.3322
+2.5,0.3348,0.2857,0.2337
+3,0.2413,0.1974,0.1673
+3.5,0.1719,0.1487,0.1199
+4,0.1667,0.1447,0.1154
