@@ -45,6 +45,7 @@ class ScreenActions(
     val onFormat: (app.iris.Format) -> Unit,
     val onGate: (Boolean) -> Unit,
     val onHair: (Boolean) -> Unit,
+    val onWatermark: (Boolean) -> Unit,
     val onAeLock: (Boolean) -> Unit,
     val onBacklight: (Boolean) -> Unit,
     val onFade: (Boolean) -> Unit,
@@ -135,6 +136,7 @@ private fun Viewfinding(state: State, send: (Event) -> Unit, actions: ScreenActi
         IControlToggle("85 ${if (state.filter85) "Daylight" else "Tungsten"}", state.filter85, onChange = actions.onFilter85),
         IControlToggle("Film gate", state.gate, !state.recording, actions.onGate),
         IControlToggle("Hair", state.hair, onChange = actions.onHair),
+        IControlToggle("Date stamp", state.watermark, onChange = actions.onWatermark),
     )
     val meter = needlePosition(state) * 2f - 1f
     val viewfinder: @Composable (Modifier) -> Unit = { slot ->

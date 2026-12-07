@@ -112,6 +112,9 @@ class FilmRenderer {
     private var format = MM_16
     private var gate = false
     private var hair = true
+    private var markLines = emptyList<String>()
+    private var markCells = 0 to 0
+    private var markTex = 0
     private var split = false
     private var fadeOn = false
     private var fadeOutRequested = false
@@ -153,9 +156,9 @@ class FilmRenderer {
         program = buildProgram(VERTEX, FRAGMENT)
         lowProgram = buildProgram(VERTEX_LOW, FRAGMENT_LOW)
         meterProgram = buildProgram(VERTEX, FRAGMENT_METER)
-        val t = IntArray(6)
-        GLES30.glGenTextures(6, t, 0)
-        oesTex = t[0]; lutTex = t[1]; lowTex = t[2]; grainTex = t[4]
+        val t = IntArray(7)
+        GLES30.glGenTextures(7, t, 0)
+        oesTex = t[0]; lutTex = t[1]; lowTex = t[2]; grainTex = t[4]; markTex = t[6]
         val filmTex = t[5]
         val meterTex = t[3]
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, meterTex)
@@ -186,6 +189,22 @@ class FilmRenderer {
     fun setGate(on: Boolean) = handler.post { gate = on }
 
     fun setHair(on: Boolean) = handler.post { hair = on }
+
+    /** Burns [lines] (none for off) into the frame as LCD light; the mask texture is rebuilt only when the lines change. */
+    fun setWatermark(lines: List<String>) = handler.post {
+        if (lines == markLines) return@post
+        markLines = lines
+        if (lines.isEmpty()) return@post
+        val mask = watermarkMask(lines)
+        markCells = watermarkCells(lines)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, markTex)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, mask.width, mask.height, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, ByteBuffer.wrap(mask.pixels))
+        for (p in intArrayOf(GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_TEXTURE_MAG_FILTER))
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, p, GLES30.GL_LINEAR)
+        for (p in intArrayOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T))
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, p, GLES30.GL_CLAMP_TO_EDGE)
+    }
 
     /** Shows the split-image focusing aid in the viewfinder (never in the recording). */
     fun setSplit(on: Boolean) = handler.post { split = on }
@@ -405,6 +424,10 @@ class FilmRenderer {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, grainTex)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uGrain"), 2)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, markTex)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uMark"), 3)
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uMarkK"), markCells.first.toFloat(), markCells.second.toFloat(), if (markLines.isEmpty()) 0f else 1f)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLow"), 0)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLut"), 1)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLinear"), if (halfFloat) 1f else 0f)

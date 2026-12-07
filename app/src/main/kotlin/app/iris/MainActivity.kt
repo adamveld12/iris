@@ -33,6 +33,7 @@ class MainActivity : ComponentActivity() {
     private fun send(e: Event) {
         state = reduce(state, e)
         if (e is Event.ZoomTick) camera.setLinearZoom(state.zoom)
+        renderer?.setWatermark(watermarkLines(state))
     }
     private fun applyCamera() {
         applyFrameRate()
@@ -107,6 +108,7 @@ class MainActivity : ComponentActivity() {
             send(Event.Hair(it))
             renderer?.setHair(state.hair)
         },
+        onWatermark = { send(Event.Watermark(it)) },
         onAeLock = {
             send(Event.AeLock(it))
             camera.setAeLock(state.aeLock)
@@ -193,6 +195,7 @@ class MainActivity : ComponentActivity() {
                             r.setFormat(state.format)
                             r.setGate(state.gate)
                             r.setHair(state.hair)
+                            r.setWatermark(watermarkLines(state))
                             r.setFade(state.fade)
                             r.setMeterListener { grid -> runOnUiThread { onMeter(grid) } }
                             r.setDisplayRotation(windowManager.defaultDisplay.rotation)
