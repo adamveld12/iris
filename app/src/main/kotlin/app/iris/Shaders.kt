@@ -289,7 +289,7 @@ void main() {
     }
     if (uMarkK.z > 0.0) { // date-stamp watermark: orange LCD light from the mask uMark, anchored bottom-left inside the gate window (or frame) and moving with the weave
         vec2 mp = uGate > 0.5 ? gatePos(p) + vec2(0.585, 0.42) : (p - 0.5) * vec2(1.3333, 1.0) + vec2(0.6667, 0.5);
-        vec2 mq = (mp - 0.03) / (uMarkK.xy * 0.0048); // 0.03 margin, 0.0048 frame heights per LCD cell
+        vec2 mq = (mp - 0.03) / (uMarkK.xy * 0.0036); // 0.03 margin, 0.0036 frame heights per LCD cell
         if (all(greaterThanEqual(mq, vec2(0.0))) && all(lessThanEqual(mq, vec2(1.0))))
             light += vec3(1.0, 0.35, 0.08) * 0.9 * texture(uMark, vec2(mq.x, 1.0 - mq.y)).r;
     }
