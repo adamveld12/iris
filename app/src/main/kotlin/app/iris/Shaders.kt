@@ -85,6 +85,8 @@ uniform vec4 uFlare;
 uniform vec3 uFog;
 uniform vec4 uHair[2];
 uniform float uHairOn;
+uniform sampler2D uMark;
+uniform vec3 uMarkSize;
 uniform vec4 uHole;
 uniform vec3 uRim;
 in vec2 vP;
@@ -284,6 +286,12 @@ void main() {
     if (uFog.z > 0.0) {
         float fg = smoothstep(0.2, 0.5, dot(d, uFog.xy));
         light += vec3(1.0, 0.32, 0.08) * fg * fg * uFog.z * 0.2;
+    }
+    // Watermark: the dot-matrix mask lights the film bottom-left, anchored to the picture (weave, gate tilt) inside the gate window or the frame.
+    if (uMarkSize.z > 0.0) {
+        vec2 mq = (uGate > 0.5 ? gatePos(p) - vec2(-0.585, -0.42) : (p - 0.5) * vec2(1.3333, 1.0) - vec2(-0.6667, -0.5)) - vec2(0.03);
+        vec2 mu = vec2(mq.x, uMarkSize.y - mq.y) / uMarkSize.xy;
+        if (all(greaterThanEqual(mu, vec2(0.0))) && all(lessThanEqual(mu, vec2(1.0)))) light += vec3(0.8) * texture(uMark, mu).a;
     }
     c += pow(max(light, 0.0), vec3(2.2));
     // Adjacency (chemical sharpening) in log luminance: shift the exposure by D times the log difference from the local Gaussian, same on all channels.

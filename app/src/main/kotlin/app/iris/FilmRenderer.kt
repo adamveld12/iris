@@ -9,6 +9,7 @@ import android.opengl.EGLExt
 import android.opengl.EGLSurface
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
+import android.opengl.GLUtils
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -26,6 +27,9 @@ private const val FILM_H = 720f
 /** Film rendition of detail (Montmea 2023, Vision3 500T): adjacency sharpening in log light, Gaussian radius in mm of film and strength. */
 private const val ADJ_MM = 0.063f
 private const val ADJ_D = 0.18f
+
+/** Height of one watermark line in frame-height units. */
+private const val WATERMARK_HEIGHT = 0.04f
 
 /** The camera image is metered on a grid of this many cells, about every [METER_NANOS] of frame time. */
 private const val METER_W = 4
@@ -112,6 +116,11 @@ class FilmRenderer {
     private var format = MM_16
     private var gate = false
     private var hair = true
+    private var watermarkRaster: WatermarkRaster? = null
+    private var watermarkLines: List<String>? = null
+    private var watermarkTex = 0
+    /** Mask size in frame-height units, matching the last uploaded mask. */
+    private var watermarkSize = floatArrayOf(0f, 0f)
     private var split = false
     private var fadeOn = false
     private var fadeOutRequested = false
@@ -186,6 +195,27 @@ class FilmRenderer {
     fun setGate(on: Boolean) = handler.post { gate = on }
 
     fun setHair(on: Boolean) = handler.post { hair = on }
+
+    fun setWatermarkRaster(raster: WatermarkRaster) = handler.post { watermarkRaster = raster }
+
+    /** Burns [lines] into the frame; null turns the watermark off. The mask is rasterised and uploaded only when the lines change. */
+    fun setWatermark(lines: List<String>?) = handler.post {
+        if (lines == watermarkLines) return@post
+        watermarkLines = lines
+        val raster = watermarkRaster
+        if (lines == null || raster == null) return@post
+        val bitmap = raster.raster(lines)
+        if (watermarkTex == 0) watermarkTex = IntArray(1).also { GLES30.glGenTextures(1, it, 0) }[0]
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, watermarkTex)
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        val height = WATERMARK_HEIGHT * lines.size
+        watermarkSize = floatArrayOf(height * bitmap.width / bitmap.height, height)
+        bitmap.recycle()
+    }
 
     /** Shows the split-image focusing aid in the viewfinder (never in the recording). */
     fun setSplit(on: Boolean) = handler.post { split = on }
@@ -405,6 +435,10 @@ class FilmRenderer {
         GLES30.glActiveTexture(GLES30.GL_TEXTURE2)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, grainTex)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uGrain"), 2)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, watermarkTex)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uMark"), 3)
+        GLES30.glUniform3f(GLES30.glGetUniformLocation(program, "uMarkSize"), watermarkSize[0], watermarkSize[1], if (watermarkLines != null && watermarkTex != 0) 1f else 0f)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLow"), 0)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(program, "uLut"), 1)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(program, "uLinear"), if (halfFloat) 1f else 0f)

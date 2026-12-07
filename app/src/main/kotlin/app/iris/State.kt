@@ -6,6 +6,8 @@ data class State(val stocks: List<String> = emptyList(), val stock: String = sto
     val format: Format = MM_16,
     val gate: Boolean = false,
     val hair: Boolean = true,
+    /** Burn the stock, format, exposure and date into the frame, in the bottom-left. */
+    val watermark: Boolean = false,
     val aeLock: Boolean = false,
     val backlight: Boolean = false,
     val fade: Boolean = false,
@@ -45,6 +47,7 @@ sealed interface Event {
     data class SelectFormat(val format: Format) : Event
     data class Gate(val on: Boolean) : Event
     data class Hair(val on: Boolean) : Event
+    data class Watermark(val on: Boolean) : Event
     data class AeLock(val on: Boolean) : Event
     data class Backlight(val on: Boolean) : Event
     data class Fade(val on: Boolean) : Event
@@ -83,6 +86,7 @@ fun reduce(state: State, event: Event): State = when (event) {
     is Event.SelectFormat -> state.copy(format = event.format)
     is Event.Gate -> state.copy(gate = event.on)
     is Event.Hair -> state.copy(hair = event.on)
+    is Event.Watermark -> state.copy(watermark = event.on)
     is Event.AeLock -> state.copy(aeLock = event.on)
     is Event.Backlight -> state.copy(backlight = event.on)
     is Event.ZoomHold -> state.copy(zoomDir = event.dir)

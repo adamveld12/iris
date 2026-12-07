@@ -25,6 +25,7 @@ import app.iris.ui.IrisScreen
 import app.iris.ui.ScreenActions
 import kotlinx.coroutines.delay
 import java.nio.ByteBuffer
+import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private var state by mutableStateOf(State())
@@ -33,7 +34,13 @@ class MainActivity : ComponentActivity() {
     private fun send(e: Event) {
         state = reduce(state, e)
         if (e is Event.ZoomTick) camera.setLinearZoom(state.zoom)
+        if (e is Event.Watermark || state.watermark) applyWatermark()
     }
+    /** Sends the current watermark lines to the renderer, or null while it is off. */
+    private fun applyWatermark() {
+        renderer?.setWatermark(if (state.watermark) watermarkLines(state.stock, state.format, state.exposure, LocalDate.now()) else null)
+    }
+
     private fun applyCamera() {
         applyFrameRate()
         send(Event.ManualFocus(camera.manualFocus))
@@ -106,6 +113,9 @@ class MainActivity : ComponentActivity() {
         onHair = {
             send(Event.Hair(it))
             renderer?.setHair(state.hair)
+        },
+        onWatermark = {
+            send(Event.Watermark(it))
         },
         onAeLock = {
             send(Event.AeLock(it))
@@ -193,6 +203,8 @@ class MainActivity : ComponentActivity() {
                             r.setFormat(state.format)
                             r.setGate(state.gate)
                             r.setHair(state.hair)
+                            r.setWatermarkRaster(DotWatermarkRaster(this@MainActivity))
+                            applyWatermark()
                             r.setFade(state.fade)
                             r.setMeterListener { grid -> runOnUiThread { onMeter(grid) } }
                             r.setDisplayRotation(windowManager.defaultDisplay.rotation)
