@@ -29,7 +29,7 @@ private const val ADJ_MM = 0.063f
 private const val ADJ_D = 0.18f
 
 /** Height of one watermark line in frame-height units. */
-private const val WATERMARK_HEIGHT = 0.04f
+private const val WATERMARK_HEIGHT = 0.03f
 
 /** The camera image is metered on a grid of this many cells, about every [METER_NANOS] of frame time. */
 private const val METER_W = 4
