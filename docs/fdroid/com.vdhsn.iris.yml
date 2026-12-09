@@ -24,16 +24,14 @@ Builds:
     subdir: app
     gradle:
       - yes
-    # Must equal what release.yml passes to Gradle for that release.
-    gradleprops:
-      - versionName=<VERSION_NAME>
-      - versionCode=<VERSION_CODE>
 
 # Fill with: apksigner verify --print-certs iris-<VERSION_NAME>.apk
 # and use the "Signer #1 certificate SHA-256 digest" value, lowercase, no colons.
 AllowedAPKSigningKeys: <SHA256_OF_RELEASE_SIGNING_CERT>
 
+# Tags finds new v* tags; the version is read from the committed version.properties at that tag.
 AutoUpdateMode: Version
 UpdateCheckMode: Tags
+UpdateCheckData: version.properties|versionCode=(\d+)|.|versionName=(.+)
 CurrentVersion: <VERSION_NAME>
 CurrentVersionCode: <VERSION_CODE>
