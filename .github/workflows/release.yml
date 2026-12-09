@@ -14,6 +14,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          token: ${{ secrets.RELEASE_PUSH_TOKEN || github.token }}
       - name: Compute version and changelog
         id: ver
         run: |
@@ -44,6 +45,10 @@ jobs:
             section fix "Bug fixes"
             section perf Performance
           } > changelog.md
+          # versionCode is the committed value + 1; the committed initial file already holds the first release's values.
+          code=$(sed -n 's/^versionCode=//p' version.properties)
+          [ -z "$last" ] || code=$((code+1))
+          printf 'versionName=%s\nversionCode=%s\n' "$maj.$min.$pat" "$code" > version.properties
           echo "release=true" >> "$GITHUB_OUTPUT"
           echo "version=$maj.$min.$pat" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
@@ -61,19 +66,31 @@ jobs:
           IRIS_KEY_ALIAS: ${{ secrets.IRIS_KEY_ALIAS }}
           IRIS_KEY_PASSWORD: ${{ secrets.IRIS_KEY_PASSWORD }}
           VERSION: ${{ steps.ver.outputs.version }}
-          RUN_NUMBER: ${{ github.run_number }}
         run: |
           for v in KEYSTORE_BASE64 IRIS_KEYSTORE_PASSWORD IRIS_KEY_ALIAS IRIS_KEY_PASSWORD; do
             [ -n "${!v}" ] || { echo "::error::Missing secret for $v, see RELEASING.md"; exit 1; }
           done
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/iris-release.jks"
           export IRIS_KEYSTORE_FILE="$RUNNER_TEMP/iris-release.jks"
-          ./gradlew assembleRelease bundleRelease -PversionName="$VERSION" -PversionCode="$RUN_NUMBER"
+          ./gradlew assembleRelease bundleRelease
           mv app/build/outputs/apk/release/app-release.apk "iris-$VERSION.apk"
           mv app/build/outputs/bundle/release/app-release.aab "iris-$VERSION.aab"
+      - name: Commit version
+        id: commit
+        if: steps.ver.outputs.release == 'true'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.properties
+          git commit -m "chore(release): v$VERSION [skip ci]"
+          git push origin HEAD:trunk
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Release
         if: steps.ver.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.ver.outputs.version }}
-        run: gh release create "v$VERSION" "iris-$VERSION.apk" "iris-$VERSION.aab" --target "$GITHUB_SHA" --title "v$VERSION" --notes-file changelog.md
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: gh release create "v$VERSION" "iris-$VERSION.apk" "iris-$VERSION.aab" --target "$SHA" --title "v$VERSION" --notes-file changelog.md

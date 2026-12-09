@@ -1,8 +1,13 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+// Written by release.yml and committed, so F-Droid can read the version from source.
+val versionProps = Properties().apply { rootProject.file("version.properties").inputStream().use { load(it) } }
 
 android {
     namespace = "app.iris"
@@ -11,8 +16,13 @@ android {
         applicationId = "com.vdhsn.iris"
         minSdk = 29
         targetSdk = 36
-        versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
-        versionName = (findProperty("versionName") as String?) ?: "0.1"
+        versionCode = versionProps.getProperty("versionCode").toInt()
+        versionName = versionProps.getProperty("versionName")
+    }
+    // F-Droid requires the Google dependency-info block to be absent, and reproducible builds must not embed VCS data.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     signingConfigs {
         System.getenv("IRIS_DEBUG_KEYSTORE_FILE")?.let { keystore ->
@@ -41,6 +51,7 @@ android {
             manifestPlaceholders["appLabel"] = "Iris"
             isMinifyEnabled = true
             isShrinkResources = true
+            vcsInfo.include = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }

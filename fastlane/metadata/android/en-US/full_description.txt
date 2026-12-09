@@ -1,0 +1,41 @@
+Iris is a plain video camera with the look of Super 8 and 16mm film. Pick a format and a film stock, record, and every clip is saved to your gallery right away.
+
+What you see in the viewfinder is what gets recorded. The same film look is applied to both, live, frame by frame.
+
+<b>Two formats</b>
+<ul>
+<li>Super 8: 18 fps, a 1/40 s shutter, coarse grain, soft image, visible gate weave and flicker, a strong vignette and faded colour.</li>
+<li>16mm: 24 fps, a 1/50 s shutter, finer grain and a subtler version of every effect.</li>
+</ul>
+
+<b>Seven film stocks</b>
+<ul>
+<li>Daylight 50-speed colour negative</li>
+<li>Tungsten 200-speed colour negative</li>
+<li>Daylight 250-speed colour negative</li>
+<li>Tungsten 500-speed colour negative</li>
+<li>Daylight colour reversal</li>
+<li>Black-and-white reversal</li>
+<li>Vintage saturated reversal look</li>
+</ul>
+Each stock is an in-house 3D LUT with its own grain and halation.
+
+<b>Film effects</b>
+
+Moving grain, halation, gate weave, flicker, vignette, exposure drift, colour fringing, lens flare, light leaks, edge fog, hairs in the gate (switchable), dust, and a faded print tone, all rendered every frame in one OpenGL ES 3.0 shader. An optional film gate overlay adds the sprocket hole and neighbouring frames.
+
+<b>Camera-style controls</b>
+<ul>
+<li>Automatic exposure on a fixed film shutter, with an f-stop needle</li>
+<li>AE lock and Backlight +1</li>
+<li>85 filter (Daylight or Tungsten)</li>
+<li>Power zoom</li>
+<li>Manual focus with a split-image aid</li>
+<li>Fade in and out</li>
+</ul>
+
+Sound is recorded from the microphone as AAC. Clips are 720p, 4:3 H.264 MP4, saved to Movies/Iris.
+
+<b>Private by design</b>
+
+Iris has no internet permission, no accounts, no ads and no analytics. Your clips stay on your device.
