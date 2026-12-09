@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.viewinterop.AndroidView
 import app.iris.Event
 import app.iris.FORMATS
@@ -91,7 +92,9 @@ private fun Viewfinding(state: State, send: (Event) -> Unit, actions: ScreenActi
             last = now
         }
     }
+    val view = LocalView.current
     LaunchedEffect(state.recording) {
+        view.keepScreenOn = state.recording
         while (state.recording) {
             delay(1_000)
             send(Event.SecondTick)
