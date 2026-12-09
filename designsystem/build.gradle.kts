@@ -32,6 +32,8 @@ dependencies {
     // The component catalog ships in every build; the app only offers it in debug builds.
     implementation("com.airbnb.android:showkase:1.0.5")
     ksp("com.airbnb.android:showkase-processor:1.0.5")
+    // Showkase brings navigation-compose 2.7, which crashes on Compose UI 1.7 (LocalLifecycleOwner moved).
+    implementation("androidx.navigation:navigation-compose:2.8.5")
     // @Preview is compile-time only in release; debug gets it with ui-tooling.
     compileOnly("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
