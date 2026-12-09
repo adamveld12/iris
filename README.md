@@ -91,3 +91,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/), rebase onto `t
 ## Trademarks
 
 Vision3, Ektachrome, Tri-X and Kodachrome are Kodak trademarks, used here only to describe the look each stock is modelled on. Iris is not affiliated with Kodak.
+
+## License
+
+Iris is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE) (GPL-3.0-or-later).
