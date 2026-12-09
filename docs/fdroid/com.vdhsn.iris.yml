@@ -1,0 +1,39 @@
+# Draft fdroiddata recipe, to be submitted as metadata/com.vdhsn.iris.yml in
+# https://gitlab.com/fdroid/fdroiddata. See the F-Droid section of RELEASING.md.
+# Replace every <PLACEHOLDER> before submitting.
+
+Categories:
+  - Multimedia
+License: GPL-3.0-or-later
+SourceCode: https://github.com/adamveld12/iris
+IssueTracker: https://github.com/adamveld12/iris/issues
+
+AutoName: Iris
+
+RepoType: git
+Repo: https://github.com/adamveld12/iris.git
+
+# Reproducible build: F-Droid builds from source, compares with the APK from the
+# GitHub release and publishes the upstream-signed APK.
+Binaries: https://github.com/adamveld12/iris/releases/download/v%v/iris-%v.apk
+
+Builds:
+  - versionName: <VERSION_NAME>
+    versionCode: <VERSION_CODE>
+    commit: v<VERSION_NAME>
+    subdir: app
+    gradle:
+      - yes
+    # Must equal what release.yml passes to Gradle for that release.
+    gradleprops:
+      - versionName=<VERSION_NAME>
+      - versionCode=<VERSION_CODE>
+
+# Fill with: apksigner verify --print-certs iris-<VERSION_NAME>.apk
+# and use the "Signer #1 certificate SHA-256 digest" value, lowercase, no colons.
+AllowedAPKSigningKeys: <SHA256_OF_RELEASE_SIGNING_CERT>
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: <VERSION_NAME>
+CurrentVersionCode: <VERSION_CODE>

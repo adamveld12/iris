@@ -43,3 +43,20 @@ Phones with an older PR build must uninstall it once after this lands, since the
 ## Application ID
 
 The application ID is `com.vdhsn.iris` (the Kotlin namespace stays `app.iris`). It replaced `app.iris`, so a phone with an older build must uninstall it once before installing a new one.
+
+## F-Droid
+
+Iris is GPL-3.0-or-later and targets the main F-Droid repo with reproducible builds: F-Droid builds the tag from source, checks the result against the signed `iris-<version>.apk` on the GitHub Release, and ships our signature. The recipe draft is [docs/fdroid/com.vdhsn.iris.yml](docs/fdroid/com.vdhsn.iris.yml); store text and icon live in `fastlane/metadata/android/en-US`.
+
+Release-time requirements:
+
+- The release APK has no Google dependency-info block and no VCS info (set in `app/build.gradle.kts`).
+- F-Droid must pass the same `versionName` and `versionCode` as `release.yml` (`-PversionName`, `-PversionCode`, where the code is the GitHub run number). The recipe's `gradleprops` carries them, so each release needs a new `Builds` entry with that release's values. `checkupdates` cannot discover them from source because the code is not committed; see the open decision on versioning in the hand-off notes.
+- Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` for each release.
+- `assets/luts/params` is excluded from the APK (`ignoreAssetsPattern`). The LUTs and `grain.rgb` are data files, not executables.
+
+One-time submission:
+
+1. Verify the signing cert: `apksigner verify --print-certs iris-<version>.apk` and put the SHA-256 digest into `AllowedAPKSigningKeys`.
+2. Fill the `<PLACEHOLDER>` values in the recipe, copy it to `metadata/com.vdhsn.iris.yml` in a fork of fdroiddata and open a merge request.
+3. Test locally with `fdroid build -v -l com.vdhsn.iris` and `fdroid lint com.vdhsn.iris`.
