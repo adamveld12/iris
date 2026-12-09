@@ -14,6 +14,11 @@ android {
         versionCode = (findProperty("versionCode") as String?)?.toInt() ?: 1
         versionName = (findProperty("versionName") as String?) ?: "0.1"
     }
+    // F-Droid requires the Google dependency-info block to be absent, and reproducible builds must not embed VCS data.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     signingConfigs {
         System.getenv("IRIS_DEBUG_KEYSTORE_FILE")?.let { keystore ->
             getByName("debug") {
@@ -41,6 +46,7 @@ android {
             manifestPlaceholders["appLabel"] = "Iris"
             isMinifyEnabled = true
             isShrinkResources = true
+            vcsInfo.include = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
         }
